@@ -43,6 +43,35 @@ class OperationsHealthTest extends TestCase
         Log::shouldHaveReceived('error')->with('operations.unhealthy', \Mockery::on(fn ($data) => $data['checks']['queue_worker'] === 'failed'));
     }
 
+    public function test_worker_gets_time_to_process_probe_after_scheduler_outage(): void
+    {
+        $health = app(OperationsHealth::class);
+        $this->heartbeat();
+
+        $this->travel(20)->minutes();
+        $health->recordSchedulerHeartbeat();
+        $this->assertSame('ok', $health->checks()['queue_worker']);
+        Log::shouldHaveReceived('warning')->with('operations.scheduler_gap', ['seconds' => 1200]);
+
+        // Worker, ktorý sa neozve ani potom, sa nahlási.
+        foreach (range(1, 4) as $_) {
+            $this->travel(5)->minutes();
+            $health->recordSchedulerHeartbeat();
+        }
+        $this->assertSame('failed', $health->checks()['queue_worker']);
+    }
+
+    public function test_dead_worker_is_reported_when_scheduler_runs_regularly(): void
+    {
+        $health = app(OperationsHealth::class);
+        $this->heartbeat();
+        foreach (range(1, 4) as $_) {
+            $this->travel(5)->minutes();
+            $health->recordSchedulerHeartbeat();
+        }
+        $this->assertSame('failed', $health->checks()['queue_worker']);
+    }
+
     public function test_deploy_cache_clear_does_not_erase_heartbeats(): void
     {
         // Produkcia: predvolená cache je databázová, heartbeaty v súborovom store.

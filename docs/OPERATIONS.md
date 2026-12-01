@@ -75,7 +75,7 @@ Po zmene obnovte config cache a workery. Scheduler každých päť minút zapí�
 | Databáza | `SELECT 1` prejde |
 | Cache | zápis, čítanie a odstránenie dočasného kľúča prejdú |
 | Scheduler | heartbeat nie je starší ako 900 sekúnd |
-| Worker | heartbeat asynchrónnej fronty nie je starší ako 900 sekúnd |
+| Worker | heartbeat asynchrónnej fronty nie je starší ako 900 sekúnd; po výpadku schedulera nad 11 minút (`operations.scheduler_gap` v logu) má worker 900 sekúnd na nový |
 | Backlog | veľkosť predvolenej fronty je najviac 100 úloh |
 | Zlyhané úlohy | bez zlyhania v posledných 24 hodinách, dostupné databázové úložisko zlyhaní |
 

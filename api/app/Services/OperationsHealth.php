@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Throwable;
@@ -36,7 +37,7 @@ class OperationsHealth
         if (in_array($driver, ['sync', 'null', 'deferred', 'background'], true)) {
             $checks['queue_worker'] = 'failed';
         } else {
-            $probe('queue_worker', fn () => $this->fresh('ops:worker-heartbeat'));
+            $probe('queue_worker', fn () => $this->fresh('ops:worker-heartbeat') || $this->schedulerJustResumed());
             $probe('queue_backlog', fn () => Queue::connection($connection)->size() <= config('operations.queue_max_size'));
         }
         $probe('failed_jobs', function () {
@@ -49,6 +50,32 @@ class OperationsHealth
         });
 
         return $checks;
+    }
+
+    /**
+     * Zapíše heartbeat schedulera a rozpozná návrat po výpadku cronu.
+     *
+     * Kým scheduler stál, worker nedostával kontrolné úlohy, takže jeho starý
+     * heartbeat nič nehovorí — dostane heartbeat_max_age na ďalšiu úlohu.
+     */
+    public function recordSchedulerHeartbeat(): void
+    {
+        $store = Cache::store(config('operations.heartbeat_store'));
+        $now = now()->timestamp;
+        $previous = $store->get('ops:scheduler-heartbeat');
+        // Beh je každých 5 minút; nad 11 minút chýbali aspoň dva za sebou.
+        if (is_numeric($previous) && $now - $previous > 660) {
+            $store->put('ops:scheduler-resumed', $now, now()->addDay());
+            Log::warning('operations.scheduler_gap', ['seconds' => $now - $previous]);
+        }
+        $store->put('ops:scheduler-heartbeat', $now, now()->addDay());
+    }
+
+    private function schedulerJustResumed(): bool
+    {
+        // Bez akéhokoľvek heartbeatu workera sa výnimka neuplatní.
+        return Cache::store(config('operations.heartbeat_store'))->has('ops:worker-heartbeat')
+            && $this->fresh('ops:scheduler-resumed');
     }
 
     private function fresh(string $key): bool
