@@ -7,6 +7,7 @@ import useErrors from "../../store/StoreErrors";
 import useFlash from "../../store/StoreFlash";
 import router from "../../router";
 import { formatFileSize } from "../../models/functions";
+import { confirmDialog } from "../../models/confirmDialog";
 
 // Prijaté e-maily: maily na obchod@ mimo vlákna objednávky, ktoré AI
 // rozpoznala ako objednávku alebo dopyt na ponuku. Dopyty a úplné objednávky vznikli
@@ -81,10 +82,17 @@ const loadTargets = async () => {
 
 const link = async (target) => {
     const what = target.type === "order" ? "objednávke" : "ponuke";
-    if (!window.confirm(`Priradiť e-mail k ${what} ${target.number}? Presunie sa aj s prílohami do jej konverzácie.`)) return;
+    const id = detail.value.id;
+    const confirmed = await confirmDialog({
+        title: `Priradiť e-mail k ${what} ${target.number}?`,
+        message: "Presunie sa aj s prílohami do jej konverzácie.",
+        confirmLabel: "Priradiť",
+        tone: "primary",
+    });
+    if (!confirmed) return;
     busy.value = true;
     try {
-        const { data } = await axiosInstance.post(`/email-order-drafts/${detail.value.id}/link`, { type: target.type, id: target.id });
+        const { data } = await axiosInstance.post(`/email-order-drafts/${id}/link`, { type: target.type, id: target.id });
         detail.value = data.data;
         targets.value = null;
         useFlash().success("E-mail je priradený.");
