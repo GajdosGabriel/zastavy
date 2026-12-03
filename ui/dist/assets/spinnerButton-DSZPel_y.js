@@ -1,1 +1,0 @@
-import{ct as e,ft as t,yt as n}from"./index-DzONjdW1.js";var r={class:`loader`,style:{margin:`auto`}},i=t({__name:`spinnerButton`,setup(t){return(t,i)=>(n(),e(`div`,r))}});export{i as t};

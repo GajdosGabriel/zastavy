@@ -6,6 +6,7 @@ import useOrders from "./StoreOrders";
 import useErrors from "./StoreErrors";
 import useFlash from "./StoreFlash";
 import { PAGE_CUSTOMER } from "../constants";
+import { contactAfterLookup } from "../models/customerLookup";
 import { AxiosResponse } from "axios";
 import { ApiResponse } from "../types";
 
@@ -78,6 +79,8 @@ interface CustomersState {
     statuses: any[];
     review: CustomerReview | null;
     reviewLoading: boolean;
+    // Kontakt, ktorý naposledy doplnilo vyhľadanie z databázy.
+    lookupContact: Record<string, string> | null;
 }
 
 export const useCustomers = defineStore("customers", {
@@ -91,6 +94,7 @@ export const useCustomers = defineStore("customers", {
         statuses: [],
         review: null,
         reviewLoading: false,
+        lookupContact: null,
     }),
 
     getters: {
@@ -242,6 +246,9 @@ export const useCustomers = defineStore("customers", {
 
             const fromDb = source === "database" || source === "database_with_internet";
 
+            const contact = contactAfterLookup(this.customer, company, fromDb, this.lookupContact);
+            this.lookupContact = fromDb ? contact : null;
+
             this.customer = {
                 ...this.customer,
                 company: company.company ?? this.customer.company,
@@ -251,9 +258,7 @@ export const useCustomers = defineStore("customers", {
                 ico: company.ico ?? ico,
                 dic: company.dic ?? this.customer.dic,
                 ic_dic: company.ic_dic ?? this.customer.ic_dic,
-                name: fromDb ? (company.name || "") : "",
-                email: fromDb ? (company.email || "") : "",
-                phone: fromDb ? (company.phone || "") : "",
+                ...contact,
             };
 
             return {
@@ -339,6 +344,7 @@ export const useCustomers = defineStore("customers", {
 
         resetCustomer(): void {
             this.customer = {} as Customer;
+            this.lookupContact = null;
             this.review = null;
         },
     },

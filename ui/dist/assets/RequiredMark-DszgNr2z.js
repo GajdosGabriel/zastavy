@@ -1,1 +1,0 @@
-import{ct as e,yt as t}from"./index-DzONjdW1.js";import{p as n}from"./BaseLayout-zZTABZ1V.js";var r={},i={class:`text-red-600 text-sm align-top leading-none`,"aria-label":`povinné pole`};function a(n,r){return t(),e(`span`,i,`*`)}var o=n(r,[[`render`,a]]);export{o as t};
