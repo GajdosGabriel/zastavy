@@ -26,7 +26,7 @@ use Illuminate\Validation\ValidationException;
  *                → uloží sa ako návrh aj s prílohami a zaradí sa na spracovanie.
  *                Jasná odpoveď k existujúcej ponuke či objednávke sa k nej
  *                rovno priradí (EmailOrderLinker), AI ju nespracúva.
- *  2. process()  AI rozhodne, či ide o objednávku, dopyt na ponuku alebo nič, a pripraví
+ *  2. process()  AI z textu a príloh (EmailOrderAttachments) rozhodne, či ide o objednávku, dopyt na ponuku alebo nič, a pripraví
  *                návrh (EmailOrderImport). Dopyt vznikne hneď ako cenová ponuka (createQuote),
  *                úplná objednávka pri zapnutom auto_create tiež.
  *  3. attach()   Objednávka z návrhu (automaticky alebo z košíka): pôvodný mail sa
@@ -39,6 +39,7 @@ class EmailOrderInbox
         private readonly EmailOrderImport $import,
         private readonly EmailOrderAutoCreate $autoCreate,
         private readonly EmailOrderLinker $linker,
+        private readonly EmailOrderAttachments $attachments,
     ) {}
 
     /**
@@ -100,7 +101,7 @@ class EmailOrderInbox
             return;
         }
 
-        $preview = $this->import->preview($this->text($draft), inbox: true);
+        $preview = $this->import->preview($this->text($draft), inbox: true, attachments: $this->attachments->forAI($draft));
 
         // AI trvá dlho – obsluha mail medzitým mohla priradiť alebo zahodiť.
         if ($draft->refresh()->status !== EmailOrderDraft::PENDING) {

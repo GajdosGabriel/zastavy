@@ -15,8 +15,10 @@ class EmailOrderImport
     /**
      * @param  bool  $inbox  príjem z Accountu: mail, ktorý nie je objednávka ani
      *                       dopyt na ponuku (kind=other), vráti null bez dohľadávania na webe
+     * @param  array{files?: array<int, array{name: string, mime: string, data: string}>, unread?: array<int, string>}  $attachments
+     *                       prílohy e-mailu (EmailOrderAttachments::forAI)
      */
-    public function preview(string $text, bool $inbox = false): ?array
+    public function preview(string $text, bool $inbox = false, array $attachments = []): ?array
     {
         $variants = ProductVariant::where('published', true)
             ->whereHas('product', fn ($q) => $q->where('published', true))
@@ -25,7 +27,8 @@ class EmailOrderImport
             'variant_id' => $v->id, 'product' => $v->product->name,
             'variant' => $v->name, 'code' => $v->code,
         ])->all();
-        $draft = $this->ai->extract($text, $catalog);
+        $unread = $attachments['unread'] ?? [];
+        $draft = $this->ai->extract($text, $catalog, $attachments['files'] ?? [], $unread);
         Validator::make($draft, [
             'customer' => 'required|array', 'items' => 'present|array|max:100',
             'items.*.description' => 'required|string|max:1000',
@@ -37,6 +40,8 @@ class EmailOrderImport
             return null;
         }
         $customer = $this->cleanCustomer($draft['customer']);
+        // Neprečítaná príloha je pochybnosť – objednávka z takého mailu nevznikne automaticky.
+        $draft['warnings'] = [...$unread, ...$draft['warnings']];
         $warnings = $draft['warnings'];
         $sources = [];
         [$match, $ambiguous] = $this->findCustomer($customer);
