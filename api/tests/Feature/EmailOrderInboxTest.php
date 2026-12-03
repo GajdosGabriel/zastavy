@@ -290,7 +290,114 @@ class EmailOrderInboxTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('email_order_draft_id');
     }
 
+    public function test_odpoved_k_dopytu_ide_rovno_do_konverzacie_ponuky(): void
+    {
+        $this->ai(['kind' => 'quote']);
+        $this->webhook()->assertOk();
+        $quote = SalesQuote::sole();
+
+        $this->webhook(message: $this->reply('Re: Objednávka vlajok'))->assertOk();
+
+        $draft = EmailOrderDraft::latest('id')->first();
+        $this->assertSame(EmailOrderDraft::LINKED, $draft->status);
+        $this->assertSame($quote->id, $draft->sales_quote_id);
+        $this->assertTrue($draft->auto_created);
+        $message = $quote->messages()->get()->last();
+        $this->assertSame('Potvrdzujeme.', $message->body);
+        $this->assertNull($message->read_at);
+        $this->assertSame(2, $quote->attachments()->count());
+    }
+
+    public function test_odpoved_s_cislom_prijatej_ponuky_ide_do_objednavky(): void
+    {
+        $this->autoCreate();
+        $this->ai();
+        $this->webhook()->assertOk();
+        $order = Order::sole();
+        $quote = SalesQuote::create(['uuid' => (string) \Illuminate\Support\Str::uuid(), 'number' => 'CP-2026-0001', 'token_hash' => 'x', 'token_expires_at' => now()->addDay(),
+            'customer' => ['email' => 'obec@lehota.test'], 'brief' => 'x', 'requested_items' => [], 'source' => 'email', 'order_id' => $order->id]);
+
+        $this->webhook(message: $this->reply('Re: Cenová ponuka č. '.$quote->number.' | Obec Lehota'))->assertOk();
+
+        $draft = EmailOrderDraft::latest('id')->first();
+        $this->assertSame(EmailOrderDraft::LINKED, $draft->status);
+        $this->assertSame($order->id, $draft->order_id);
+        $this->assertSame(2, OrderMessage::where('order_id', $order->id)->count());
+        // Priradený mail konverzáciu v Accounte neurčuje
+        $this->assertSame(EmailOrderDraft::CREATED, EmailOrderDraft::oldest('id')->first()->status);
+    }
+
+    public function test_novy_mail_ani_cudzia_odpoved_sa_samy_nepriradia(): void
+    {
+        $this->ai(['kind' => 'quote']);
+        $this->webhook()->assertOk();
+        $number = SalesQuote::sole()->number;
+        $this->ai(['kind' => 'other']);
+
+        $this->webhook(message: $this->reply('Objednávka vlajok', 2))->assertOk();
+        $this->webhook(from: 'niekto@inde.test', message: $this->reply('Re: Cenová ponuka č. '.$number, 3))->assertOk();
+
+        $this->assertSame(2, EmailOrderDraft::where('status', EmailOrderDraft::NOT_ORDER)->count());
+        $this->assertSame(1, SalesQuote::sole()->messages()->count());
+    }
+
+    public function test_obsluha_priradi_mail_k_existujucej_objednavke(): void
+    {
+        $this->autoCreate();
+        $this->ai();
+        $this->webhook()->assertOk();
+        $order = Order::sole();
+        $this->ai(['kind' => 'other']);
+        $this->webhook(message: $this->reply('Doplnenie', 2, "Prosím aj faktúru.\n\npo 23. 11. 2026 o 9:32 Obchod <o@x.test>\nnapísal(a):\n> Starý text"))->assertOk();
+        $draft = EmailOrderDraft::latest('id')->first();
+
+        $staff = User::factory()->create();
+        $staff->assignRole('super-admin');
+        Sanctum::actingAs($staff);
+
+        $this->getJson('/api/email-order-drafts/'.$draft->id.'/targets')->assertOk()
+            ->assertJsonPath('data.0.type', 'order')->assertJsonPath('data.0.id', $order->id);
+        $this->getJson('/api/email-order-drafts/'.$draft->id.'/targets?search=Lehota')->assertOk()->assertJsonPath('data.0.id', $order->id);
+
+        $payload = ['type' => 'order', 'id' => $order->id];
+        $this->postJson('/api/email-order-drafts/'.$draft->id.'/link', $payload)->assertOk()
+            ->assertJsonPath('data.status', EmailOrderDraft::LINKED)->assertJsonPath('data.order.id', $order->id);
+
+        $message = OrderMessage::where('account_message_id', $draft->account_message_id)->sole();
+        $this->assertSame("Doplnenie\n\nProsím aj faktúru.", $message->body);
+        $this->assertNotNull($message->read_at);
+        $this->assertSame(1, $message->attachments()->count());
+
+        $this->postJson('/api/email-order-drafts/'.$draft->id.'/link', $payload)->assertUnprocessable();
+        $this->getJson('/api/email-order-drafts?tab=created')->assertOk()->assertJsonPath('meta.total', 2);
+    }
+
+    public function test_priradenie_v_inboxe_accountu_uzavrie_navrh(): void
+    {
+        $this->autoCreate();
+        $this->ai();
+        $this->webhook()->assertOk();
+        $order = Order::sole();
+        $this->ai(['kind' => 'other']);
+        $message = $this->reply('Doplnenie', 2);
+        $this->webhook(message: $message)->assertOk();
+
+        $this->webhook(message: $message, event: 'message.received', ref: ['type' => 'order', 'id' => $order->uuid])->assertOk();
+
+        $draft = EmailOrderDraft::latest('id')->first();
+        $this->assertSame(EmailOrderDraft::LINKED, $draft->status);
+        $this->assertSame($order->id, $draft->order_id);
+        $this->assertSame(1, OrderMessage::where('account_message_id', $message['id'])->count());
+    }
+
     /* ------------------------------------------------------------- */
+
+    /** @return array<string, mixed> */
+    private function reply(string $subject, int $n = 2, string $text = "Potvrdzujeme.\n> citácia"): array
+    {
+        return ['id' => 'a1b2c3d4-0000-4000-8000-00000000000'.$n, 'subject' => $subject, 'text' => $text,
+            'created_at' => now()->toIso8601String()];
+    }
 
     private function autoCreate(): void
     {
@@ -317,14 +424,14 @@ class EmailOrderInboxTest extends TestCase
         });
     }
 
-    private function webhook(string $from = 'obec@lehota.test'): TestResponse
+    private function webhook(string $from = 'obec@lehota.test', array $message = [], string $event = 'message.unassigned', array $ref = ['type' => null, 'id' => null]): TestResponse
     {
         $body = json_encode([
             'id' => 'evt-'.uniqid(),
-            'event' => 'message.unassigned',
+            'event' => $event,
             'data' => [
-                'conversation' => ['id' => 'b2c1d1f0-0000-4000-8000-000000000001', 'ref' => ['type' => null, 'id' => null], 'contact_email' => $from],
-                'message' => [
+                'conversation' => ['id' => 'b2c1d1f0-0000-4000-8000-000000000001', 'ref' => $ref, 'contact_email' => $from],
+                'message' => array_replace([
                     'id' => 'a1b2c3d4-0000-4000-8000-000000000001',
                     'direction' => 'in',
                     'from' => $from,
@@ -333,7 +440,7 @@ class EmailOrderInboxTest extends TestCase
                     'text' => "Dobrý deň,\nobjednávame 2 ks zástavy SR 100x150.\nStarosta",
                     'attachments' => [['filename' => 'sken.jpg', 'mime' => 'image/jpeg', 'url' => 'http://account.test/messaging/attachments/1']],
                     'created_at' => '2026-10-21T08:30:00+02:00',
-                ],
+                ], $message),
             ],
         ]);
         $timestamp = time();

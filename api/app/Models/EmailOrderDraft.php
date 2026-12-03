@@ -7,7 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Objednávka alebo dopyt z e-mailu — mail zákazníka mimo vlákna objednávky
  * a návrh, ktorý z neho pripravila AI (App\Services\EmailOrders\EmailOrderInbox).
- * Vybavený mail má `order_id` alebo `sales_quote_id`.
+ * Vybavený mail má `order_id` alebo `sales_quote_id` – buď z neho vznikli
+ * (`created`), alebo bol k existujúcim priradený (`linked`).
  */
 class EmailOrderDraft extends Model
 {
@@ -22,6 +23,8 @@ class EmailOrderDraft extends Model
     public const FAILED = 'failed';
 
     public const DISMISSED = 'dismissed';
+
+    public const LINKED = 'linked';
 
     protected $guarded = [];
 

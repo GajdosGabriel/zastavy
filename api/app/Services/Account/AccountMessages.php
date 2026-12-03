@@ -5,6 +5,7 @@ namespace App\Services\Account;
 use App\Listeners\SystemLogSubscriber;
 use App\Models\Order;
 use App\Models\OrderMessage;
+use App\Services\EmailOrders\EmailOrderLinker;
 use App\Services\StaffAlerts;
 use App\Services\SystemLog\Recorder;
 use Illuminate\Support\Facades\DB;
@@ -53,6 +54,8 @@ class AccountMessages
     private function received(Order $order, array $message): void
     {
         if ($this->alreadyStored($order, $message)) {
+            $this->closeDraft($order, $message);
+
             return;
         }
 
@@ -80,10 +83,24 @@ class AccountMessages
             throw $e;
         }
 
+        $this->closeDraft($order, $message);
         StaffAlerts::orderMessage($row);
 
         Recorder::info('mail', 'customer_replied', 'Odpoveď zákazníka e-mailom', status: 'received',
             recipient: $message['from'] ?? null, context: ['order' => $order->uuid, 'message' => $message['id'] ?? null]);
+    }
+
+    /**
+     * Mail, ktorý čakal medzi prijatými e-mailmi a v Inboxe Accountu ho obsluha
+     * priradila k objednávke.
+     *
+     * @param  array<string, mixed>  $message
+     */
+    private function closeDraft(Order $order, array $message): void
+    {
+        if (! empty($message['id'])) {
+            app(EmailOrderLinker::class)->closeDelivered((string) $message['id'], $order);
+        }
     }
 
     /** @param array<string, mixed> $message */

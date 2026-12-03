@@ -24,6 +24,8 @@ use Illuminate\Validation\ValidationException;
  *
  *  1. receive()  Account pošle nový mail mimo vlákna objednávky (message.unassigned)
  *                → uloží sa ako návrh aj s prílohami a zaradí sa na spracovanie.
+ *                Jasná odpoveď k existujúcej ponuke či objednávke sa k nej
+ *                rovno priradí (EmailOrderLinker), AI ju nespracúva.
  *  2. process()  AI rozhodne, či ide o objednávku, dopyt na ponuku alebo nič, a pripraví
  *                návrh (EmailOrderImport). Dopyt vznikne hneď ako cenová ponuka (createQuote),
  *                úplná objednávka pri zapnutom auto_create tiež.
@@ -36,6 +38,7 @@ class EmailOrderInbox
     public function __construct(
         private readonly EmailOrderImport $import,
         private readonly EmailOrderAutoCreate $autoCreate,
+        private readonly EmailOrderLinker $linker,
     ) {}
 
     /**
@@ -82,6 +85,12 @@ class EmailOrderInbox
             throw $e;
         }
 
+        if ($target = $this->linker->autoTarget($draft)) {
+            $this->linker->link($draft, $target, auto: true, body: $message['reply_text'] ?? null);
+
+            return;
+        }
+
         ProcessEmailOrder::dispatch($draft->id)->afterCommit();
     }
 
@@ -92,6 +101,11 @@ class EmailOrderInbox
         }
 
         $preview = $this->import->preview($this->text($draft), inbox: true);
+
+        // AI trvá dlho – obsluha mail medzitým mohla priradiť alebo zahodiť.
+        if ($draft->refresh()->status !== EmailOrderDraft::PENDING) {
+            return;
+        }
 
         if ($preview === null) {
             $draft->update(['status' => EmailOrderDraft::NOT_ORDER, 'error' => null]);

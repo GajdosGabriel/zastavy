@@ -10,7 +10,8 @@ import { formatFileSize } from "../../models/functions";
 
 // Prijaté e-maily: maily na obchod@ mimo vlákna objednávky, ktoré AI
 // rozpoznala ako objednávku alebo dopyt na ponuku. Dopyty a úplné objednávky vznikli
-// samy (záložka Vybavené), ostatné obsluha otvorí v košíku, doplní a odošle.
+// samy (záložka Vybavené), ostatné obsluha otvorí v košíku, doplní a odošle, alebo
+// ich priradí k objednávke či ponuke, ku ktorej mail patrí.
 const tabs = [
     { key: "open", label: "Na spracovanie" },
     { key: "created", label: "Vybavené" },
@@ -21,6 +22,7 @@ const statusLabels = {
     draft: "Návrh",
     failed: "Nespracované",
     created: "Vybavené",
+    linked: "Priradené",
     not_order: "Nie je objednávka",
     dismissed: "Zahodené",
 };
@@ -32,6 +34,9 @@ const counts = ref({});
 const loading = ref(false);
 const detail = ref(null);
 const busy = ref(false);
+// Výber cieľa priradenia; null = zatvorený.
+const targets = ref(null);
+const search = ref("");
 
 const load = async () => {
     loading.value = true;
@@ -49,6 +54,7 @@ const load = async () => {
 const selectTab = (key) => {
     tab.value = key;
     detail.value = null;
+    targets.value = null;
     load();
 };
 
@@ -56,8 +62,37 @@ const open = async (draft) => {
     try {
         const { data } = await axiosInstance.get(`/email-order-drafts/${draft.id}`);
         detail.value = data.data;
+        targets.value = null;
+        search.value = "";
     } catch (e) {
         useErrors().setErrors(e);
+    }
+};
+
+const loadTargets = async () => {
+    const id = detail.value.id;
+    try {
+        const { data } = await axiosInstance.get(`/email-order-drafts/${id}/targets`, { params: { search: search.value || undefined } });
+        if (detail.value?.id === id) targets.value = data.data;
+    } catch (e) {
+        useErrors().setErrors(e);
+    }
+};
+
+const link = async (target) => {
+    const what = target.type === "order" ? "objednávke" : "ponuke";
+    if (!window.confirm(`Priradiť e-mail k ${what} ${target.number}? Presunie sa aj s prílohami do jej konverzácie.`)) return;
+    busy.value = true;
+    try {
+        const { data } = await axiosInstance.post(`/email-order-drafts/${detail.value.id}/link`, { type: target.type, id: target.id });
+        detail.value = data.data;
+        targets.value = null;
+        useFlash().success("E-mail je priradený.");
+        await load();
+    } catch (e) {
+        useErrors().setErrors(e);
+    } finally {
+        busy.value = false;
     }
 };
 
@@ -156,7 +191,7 @@ onMounted(() => {
                                     <span v-if="draft.items_count" class="text-gray-500">položky {{ draft.items_matched }}/{{ draft.items_count }}</span>
                                     <span v-if="draft.attachments_count" class="text-gray-500">📎 {{ draft.attachments_count }}</span>
                                     <span v-if="draft.order" class="font-semibold text-green-700">{{ draft.order.serial_number }}{{ draft.auto_created ? ' · automaticky' : '' }}</span>
-                                    <span v-if="draft.quote" class="font-semibold text-violet-700">dopyt {{ draft.quote.number }}</span>
+                                    <span v-if="draft.quote" class="font-semibold text-violet-700">{{ draft.status === 'linked' ? 'ponuka' : 'dopyt' }} {{ draft.quote.number }}</span>
                                 </span>
                             </button>
                         </li>
@@ -171,10 +206,11 @@ onMounted(() => {
                         <p v-if="detail.order" class="rounded-sm bg-green-50 px-3 py-2 text-sm text-green-800">
                             Objednávka
                             <router-link :to="`/objednavky/${detail.order.id}/show`" class="font-semibold underline">{{ detail.order.serial_number }}</router-link>
-                            {{ detail.auto_created ? 'vznikla automaticky.' : 'vznikla z košíka.' }}
+                            <template v-if="detail.status === 'linked'">&nbsp;– e-mail je {{ detail.auto_created ? 'automaticky ' : '' }}priradený do jej konverzácie.</template>
+                            <template v-else>{{ detail.auto_created ? 'vznikla automaticky.' : 'vznikla z košíka.' }}</template>
                         </p>
                         <p v-else-if="detail.quote" class="rounded-sm bg-violet-50 px-3 py-2 text-sm text-violet-800">
-                            Dopyt na cenovú ponuku – založená ponuka
+                            {{ detail.status === 'linked' ? 'E-mail je priradený do konverzácie ponuky' : 'Dopyt na cenovú ponuku – založená ponuka' }}
                             <router-link :to="`/predaj/ponuky/${detail.quote.id}`" class="font-semibold underline">{{ detail.quote.number }}</router-link>.
                         </p>
                         <p v-else-if="detail.error" class="rounded-sm bg-red-50 px-3 py-2 text-sm text-red-800">{{ detail.error }}</p>
@@ -215,11 +251,29 @@ onMounted(() => {
                         </div>
 
                         <div v-if="!detail.order && !detail.quote" class="flex flex-wrap gap-2 border-t border-gray-100 pt-4">
+                            <button type="button" :disabled="busy" :aria-expanded="targets !== null" class="rounded-sm border border-blue-700 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50" @click="targets === null ? loadTargets() : (targets = null)">Priradiť k objednávke / ponuke</button>
                             <button v-if="canCreate" type="button" :disabled="busy" class="rounded-sm bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50" @click="openInCart">Otvoriť v košíku</button>
                             <button v-if="detail.preview" type="button" :disabled="busy" class="rounded-sm border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50" @click="toQuote">Spracovať ako cenovú ponuku</button>
                             <button v-if="detail.status === 'not_order' || detail.status === 'failed' || !detail.preview" type="button" :disabled="busy" class="rounded-sm border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50" @click="retry">Spracovať znova</button>
                             <button v-if="detail.status !== 'not_order'" type="button" :disabled="busy" class="rounded-sm border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50" @click="setStatus('not_order')">Nie je objednávka</button>
                             <button v-if="detail.status === 'not_order' && detail.preview" type="button" :disabled="busy" class="rounded-sm border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50" @click="setStatus('draft')">Vrátiť medzi návrhy</button>
+                        </div>
+
+                        <div v-if="targets !== null && !detail.order && !detail.quote" class="space-y-2 rounded-sm border border-blue-200 p-3">
+                            <form class="flex gap-2" role="search" @submit.prevent="loadTargets">
+                                <input v-model.trim="search" type="search" maxlength="100" aria-label="Hľadať objednávku alebo ponuku" placeholder="Číslo, firma, meno alebo e-mail" class="min-w-0 flex-1 rounded-sm border-gray-300 text-sm" />
+                                <button type="submit" class="rounded-sm border border-gray-300 px-3 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">Hľadať</button>
+                            </form>
+                            <p v-if="!targets.length" class="text-sm text-gray-500">Nič sa nenašlo. Skúste hľadať podľa čísla alebo názvu.</p>
+                            <ul v-else class="divide-y divide-gray-100">
+                                <li v-for="target in targets" :key="target.type + target.id" class="flex items-center justify-between gap-3 py-2 text-sm">
+                                    <span class="min-w-0">
+                                        <router-link :to="target.type === 'order' ? `/objednavky/${target.id}/show` : `/predaj/ponuky/${target.id}`" class="font-semibold text-blue-700 underline">{{ target.type === 'order' ? 'Objednávka' : 'Ponuka' }} {{ target.number }}</router-link>
+                                        <span class="block truncate text-xs text-gray-600">{{ target.customer }} · {{ target.date }} · {{ target.reason }}</span>
+                                    </span>
+                                    <button type="button" :disabled="busy" class="shrink-0 rounded-sm bg-blue-700 px-3 py-1.5 font-semibold text-white hover:bg-blue-800 disabled:opacity-50" @click="link(target)">Priradiť</button>
+                                </li>
+                            </ul>
                         </div>
                     </section>
                 </div>
