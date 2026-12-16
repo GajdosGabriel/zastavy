@@ -31,7 +31,7 @@ const stateTitle = computed(() => {
 });
 
 // Pripravený DL otvorí rovnaké potvrdenie odoslania ako „Potvrdiť odoslanie“ v detaile objednávky.
-const canDispatch = computed(() => !!(props.shipping?.is_preparing && props.order?.permissions?.ship?.allowed));
+const canDispatch = computed(() => !!(props.shipping?.is_preparing && !props.order?.isStorned && props.order?.permissions?.ship?.allowed));
 
 const onClickShipping = () => {
     if (canDispatch.value) {

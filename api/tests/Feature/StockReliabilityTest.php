@@ -189,6 +189,29 @@ class StockReliabilityTest extends TestCase
         $this->assertSame(10, (int) $variant->fresh()->quantity);
     }
 
+    public function test_storno_deletes_pending_shipping_and_keeps_dispatched_shipping(): void
+    {
+        [$order, $item] = $this->fixture(10);
+        // 1. Odoslaný dodací list (čiastočná expedícia 1 ks)
+        $dispatchedId = $this->postJson('/api/orders/'.$order->id.'/shippings', [
+            'notify_customer' => false,
+            'items' => [['order_product_id' => $item->id, 'quantity' => 1]],
+        ])->assertCreated()->json('data.id');
+        $this->putJson('/api/orders/'.$order->id.'/shippings/'.$dispatchedId, ['notify_customer' => false])->assertSuccessful();
+        // 2. Rozpracovaný (neodoslaný) dodací list s notifikáciou prípravy
+        $pending = $order->shippings()->create([
+            'prepared_items' => [['order_product_id' => $item->id, 'quantity' => 1]],
+        ]);
+        $pending->notices()->create(['notice' => 'preparation_email']);
+
+        $this->putJson('/api/orders/'.$order->id, ['makeStorned' => true])->assertOk();
+
+        $this->assertDatabaseMissing('shippings', ['id' => $pending->id]);
+        $this->assertSoftDeleted('notices', ['fileable_type' => \App\Models\Shipping::class, 'fileable_id' => $pending->id]);
+        $this->assertSame(1, $order->shippings()->count());
+        $this->assertNotNull($order->shippings()->first()->dispatched_at);
+    }
+
     public function test_checkout_allows_order_above_stock_without_reservation(): void
     {
         [$order, $item, $variant] = $this->fixture(0);

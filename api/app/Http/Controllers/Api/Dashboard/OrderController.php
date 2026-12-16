@@ -80,6 +80,12 @@ class OrderController extends Controller
                         'status' => $remainingQuantity > 0 ? ModelStatus::Cancelled : $product->status,
                     ]);
                 }
+
+                // Rozpracované (neodoslané) dodacie listy po storne objednávky už nemajú zmysel.
+                $order->shippings()->whereNull('dispatched_at')->each(function ($shipping) {
+                    $shipping->notices()->delete();
+                    $shipping->delete();
+                });
             });
 
             if ($request->boolean('notify_customer', false)) {
