@@ -49,7 +49,9 @@ const parseStoredCustomer = () => {
 onMounted(() => {
     getlocalStorage();
     // Rozpísané údaje z tejto relácie majú prednosť (obsluhe sa do localStorage nezapisujú).
-    setCustomer(customerDraft.value ? { ...customerDraft.value.customer } : parseStoredCustomer());
+    setCustomer(customerDraft.value && Object.keys(customerDraft.value.customer ?? {}).length
+        ? { ...customerDraft.value.customer }
+        : parseStoredCustomer());
     errorsStore.resetErrors();
 });
 
@@ -98,10 +100,12 @@ async function submit() {
         const data = new FormData();
         CUSTOMER_FIELDS.forEach((field) => data.append('customer[' + field + ']', String(getCustomer.value?.[field] ?? '').trim()));
         data.append('brief', brief.value);
-        getCarts.value.forEach((item, i) => {
+        let itemIndex = 0;
+        getCarts.value.forEach((item) => {
             if (item.variant_id) {
-                data.append('items[' + i + '][variant_id]', item.variant_id);
-                data.append('items[' + i + '][quantity]', item.input_order);
+                data.append('items[' + itemIndex + '][variant_id]', item.variant_id);
+                data.append('items[' + itemIndex + '][quantity]', item.input_order);
+                itemIndex++;
             }
         });
         attachments.value.forEach((file, i) => data.append('attachments[' + i + ']', file));
@@ -256,6 +260,7 @@ async function submit() {
                                         {{ product.name }}
                                         <span v-if="product.variant_name" class="text-gray-500">({{ product.variant_name }})</span>
                                         <span class="text-gray-400">× {{ product.input_order }}</span>
+                                        <span v-if="!product.variant_id" class="block text-xs text-amber-700">Vlastná položka – popíšte ju v zadaní.</span>
                                     </div>
                                 </div>
                             </div>

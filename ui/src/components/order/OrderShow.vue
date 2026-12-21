@@ -62,7 +62,9 @@ const reload = async () => {
 
 const orderProducts = computed(() => getOrder.value?.orderProducts ?? []);
 const madeToOrderNames = computed(() => orderProducts.value.filter(item => item.made_to_order).map(item => item.name));
-const pendingShippings = computed(() => (getOrder.value?.shippings ?? []).filter(s => s.is_preparing));
+const pendingShippings = computed(() => getOrder.value?.isStorned
+    ? []
+    : (getOrder.value?.shippings ?? []).filter(s => s.is_preparing));
 const hasShippedItems = computed(() => orderProducts.value.some(item => Number(item.stockSum ?? 0) > 0));
 const canShip = computed(() => !!getOrder.value?.permissions?.ship?.allowed);
 

@@ -62,10 +62,12 @@ class EmailOrderLinker
             ];
 
             if ($target instanceof Order) {
-                $message = OrderMessage::firstOrCreate(
-                    ['order_id' => $target->id, 'account_message_id' => $draft->account_message_id],
-                    $attributes,
-                );
+                $message = $draft->account_message_id
+                    ? OrderMessage::firstOrCreate(
+                        ['order_id' => $target->id, 'account_message_id' => $draft->account_message_id],
+                        $attributes,
+                    )
+                    : OrderMessage::create(['order_id' => $target->id] + $attributes);
                 $holder = $message;
             } else {
                 $message = $target->messages()->create($attributes);
@@ -162,7 +164,7 @@ class EmailOrderLinker
 
             $add(Order::where(fn ($q) => $q->where('serial_number', 'like', $like)->orWhere('name', 'like', $like)->orWhere('email', 'like', $like)
                 ->orWhereHas('customer', fn ($c) => $c->where('company', 'like', $like)))->latest('id')->limit(10)->get(), 'hľadanie');
-            $add(SalesQuote::where(fn ($q) => $q->where('number', 'like', $like)->orWhere('title', 'like', $like)
+            $add(SalesQuote::with('order')->where(fn ($q) => $q->where('number', 'like', $like)->orWhere('title', 'like', $like)
                 ->orWhere('customer->email', 'like', $like)->orWhere('customer->company', 'like', $like))->latest('id')->limit(10)->get(), 'hľadanie');
 
             return $found->values()->all();
@@ -180,7 +182,7 @@ class EmailOrderLinker
 
         if ($draft->from_email) {
             $add(Order::where('email', $draft->from_email)->latest('id')->limit(5)->get(), 'e-mail odosielateľa');
-            $add(SalesQuote::where('customer->email', $draft->from_email)->latest('id')->limit(5)->get(), 'e-mail odosielateľa');
+            $add(SalesQuote::with('order')->where('customer->email', $draft->from_email)->latest('id')->limit(5)->get(), 'e-mail odosielateľa');
         }
 
         if (($draft->preview['customer_status'] ?? null) === 'existing' && ($id = $draft->preview['customer']['id'] ?? null)) {
@@ -217,7 +219,7 @@ class EmailOrderLinker
         preg_match_all(self::ORDER_NUMBER, $text, $orders);
 
         return collect()
-            ->concat($quotes[0] ? SalesQuote::whereIn('number', array_map('strtoupper', $quotes[0]))->get() : [])
+            ->concat($quotes[0] ? SalesQuote::with('order')->whereIn('number', array_map('strtoupper', $quotes[0]))->get() : [])
             ->concat($orders[0] ? Order::whereIn('serial_number', $orders[0])->get() : []);
     }
 

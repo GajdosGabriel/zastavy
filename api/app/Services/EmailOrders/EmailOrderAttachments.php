@@ -76,7 +76,8 @@ class EmailOrderAttachments
             } elseif ($size > self::MAX_FILE_BYTES) {
                 $unread[] = $this->warning($name, 'väčšia ako '.(self::MAX_FILE_BYTES / 1024 / 1024).' MB');
             } elseif ($type === 'image') {
-                $info = @getimagesizefromstring($disk->get($attachment->path));
+                $bytes = $disk->get($attachment->path);
+                $info = is_string($bytes) && $bytes !== '' ? @getimagesizefromstring($bytes) : false;
 
                 if (! $info || ! isset(self::IMAGES[$info[2]])) {
                     $unread[] = $this->warning($name, 'poškodený alebo nepodporovaný obrázok');
@@ -100,8 +101,13 @@ class EmailOrderAttachments
             } elseif ($total + $file['size'] > self::MAX_TOTAL_BYTES) {
                 $unread[] = $this->warning($file['name'], 'prílohy sú spolu príliš veľké');
             } else {
+                $bytes = $file['disk']->get($file['path']);
+                if (! is_string($bytes) || $bytes === '') {
+                    $unread[] = $this->warning($file['name'], 'súbor chýba alebo je prázdny');
+                    continue;
+                }
                 $total += $file['size'];
-                $files[] = ['name' => $file['name'], 'mime' => $file['mime'], 'data' => base64_encode($file['disk']->get($file['path']))];
+                $files[] = ['name' => $file['name'], 'mime' => $file['mime'], 'data' => base64_encode($bytes)];
             }
         }
 

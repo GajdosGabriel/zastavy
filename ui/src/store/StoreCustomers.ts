@@ -322,6 +322,7 @@ export const useCustomers = defineStore("customers", {
 
         setCustomer(data: Customer): void {
             this.customer = data;
+            this.lookupContact = null;
         },
 
         setPaginator(data: string): void {

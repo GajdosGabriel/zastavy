@@ -93,8 +93,10 @@ const link = async (target) => {
     busy.value = true;
     try {
         const { data } = await axiosInstance.post(`/email-order-drafts/${id}/link`, { type: target.type, id: target.id });
-        detail.value = data.data;
-        targets.value = null;
+        if (detail.value?.id === id) {
+            detail.value = data.data;
+            targets.value = null;
+        }
         useFlash().success("E-mail je priradený.");
         await load();
     } catch (e) {
@@ -152,14 +154,14 @@ const download = async (attachment) => {
         const url = URL.createObjectURL(response.data);
         const link = Object.assign(document.createElement("a"), { href: url, download: attachment.name });
         link.click();
-        URL.revokeObjectURL(url);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (e) {
         useErrors().setErrors(e);
     }
 };
 
 const openInCart = () => router.push({ path: "/kosik", query: { email: detail.value.id } });
-const canCreate = computed(() => detail.value && !detail.value.order && detail.value.preview);
+const canCreate = computed(() => detail.value && !detail.value.order && !detail.value.quote && detail.value.preview);
 
 onMounted(() => {
     document.title = "Prijaté e-maily";
@@ -218,7 +220,8 @@ onMounted(() => {
                             <template v-else>{{ detail.auto_created ? 'vznikla automaticky.' : 'vznikla z košíka.' }}</template>
                         </p>
                         <p v-else-if="detail.quote" class="rounded-sm bg-violet-50 px-3 py-2 text-sm text-violet-800">
-                            {{ detail.status === 'linked' ? 'E-mail je priradený do konverzácie ponuky' : 'Dopyt na cenovú ponuku – založená ponuka' }}
+                            <template v-if="detail.status === 'linked'">E-mail je {{ detail.auto_created ? 'automaticky ' : '' }}priradený do konverzácie ponuky</template>
+                            <template v-else>Dopyt na cenovú ponuku – založená ponuka</template>
                             <router-link :to="`/predaj/ponuky/${detail.quote.id}`" class="font-semibold underline">{{ detail.quote.number }}</router-link>.
                         </p>
                         <p v-else-if="detail.error" class="rounded-sm bg-red-50 px-3 py-2 text-sm text-red-800">{{ detail.error }}</p>
