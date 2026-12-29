@@ -51,8 +51,8 @@ class OrderFilter extends Filters
         $shipped  = '(select coalesce(sum(st.quantity), 0) from stocks st where st.order_id = orders.id and st.deleted_at is null)';
         $required = "greatest({$ordered} - {$storno}, 0)";
 
-        // Zhodné s Order::isStorned() — teda aj s badge-om v zozname (prázdna objednávka 0 = 0 je stornovaná).
-        $isStorned  = "(coalesce(orders.status, '') = 'cancelled' or {$ordered} = {$storno})";
+        // Zhodné s Order::isStorned() — prázdna objednávka (0 objednaných kusov) nie je stornovaná.
+        $isStorned  = "(coalesce(orders.status, '') = 'cancelled' or ({$ordered} > 0 and {$ordered} = {$storno}))";
         $isArchived = "coalesce(orders.status, '') = 'archived'";
         // Objednávka, ktorá nie je stornovaná ani archivovaná — až tu sa rozhoduje podľa expedície.
         $isOpen     = "(not {$isStorned} and not {$isArchived})";

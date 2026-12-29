@@ -24,6 +24,7 @@ watch(()=>route.query, query=>{
  homeStore.applyFilters();
 },{immediate:true});
 const page=(value:number)=>router.push({query:changeCatalogQuery(route.query,{page:String(value)})});
+const setSort=(value:string)=>router.push({query:changeCatalogQuery(route.query,{sort:value==='default'?'':value})});
 onMounted(() => {
 
       setJsonLd('organization', organizationJsonLd());
@@ -56,9 +57,33 @@ watch(getProducts, (products) => {
             <template #main>
                   <section class="col-span-12 bg-slate-100 px-3 pb-8 md:px-6">
                         <h1 class="sr-only">Vlajky a zástavy – predaj vlajok Slovenska, obecných zástav a štátnych symbolov</h1>
+                        <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-950">
+                              <p>
+                                    <strong>Obciam, mestám a školám</strong> dodávame tovar automaticky <strong>na faktúru so splatnosťou 14 dní</strong>.
+                                    Vlastná výroba obecných a firemných zástav.
+                              </p>
+                              <router-link :to="{ name: 'sales.request' }" class="shrink-0 font-semibold text-blue-800 underline hover:text-blue-950">
+                                    Cenová ponuka →
+                              </router-link>
+                        </div>
+
                         <div class="grid gap-6 lg:grid-cols-12">
 
                               <div class="lg:col-span-9">
+                                    <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+                                          <span class="text-sm text-slate-600">
+                                                <template v-if="paginator.meta?.total">Počet produktov: <strong>{{ paginator.meta.total }}</strong></template>
+                                          </span>
+                                          <label class="flex items-center gap-2 text-sm text-slate-700">
+                                                <span>Zoradiť:</span>
+                                                <select :value="catalogQuery(route.query).sort ?? 'default'" @change="setSort(($event.target as HTMLSelectElement).value)" class="rounded-sm border border-slate-300 bg-white px-2.5 py-1.5 text-sm">
+                                                      <option value="default">Odporúčané</option>
+                                                      <option value="price_asc">Od najlacnejšieho</option>
+                                                      <option value="price_desc">Od najdrahšieho</option>
+                                                      <option value="name_asc">Podľa názvu (A–Z)</option>
+                                                </select>
+                                          </label>
+                                    </div>
                                     <div v-if="getProducts.length" class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
                                           <cart v-for="card in getProducts" :item="templateProduct(card)"
                                                 :key="card.id" />
@@ -79,13 +104,18 @@ watch(getProducts, (products) => {
                                           <span>Strana {{paginator.meta.current_page}} z {{paginator.meta.last_page}}</span>
                                           <button :disabled="paginator.meta.current_page >= paginator.meta.last_page" @click="page(paginator.meta.current_page+1)" class="rounded-sm border p-2 disabled:opacity-40">Ďalšia</button>
                                     </nav>
+                                    <div class="mt-6 lg:hidden">
+                                          <nazoryZakaznikov />
+                                    </div>
                               </div>
 
-                              <aside class="space-y-5 lg:col-span-3">
+                              <aside class="order-first space-y-5 lg:order-none lg:col-span-3">
                                     <div class="space-y-5 lg:sticky lg:top-4">
                                           <CatalogFilter />
-                                          <nazoryZakaznikov />
-                                          <div class="rounded-md border border-slate-200 bg-white p-4 shadow-xs">
+                                          <div class="hidden lg:block">
+                                                <nazoryZakaznikov />
+                                          </div>
+                                          <div class="hidden rounded-md border border-slate-200 bg-white p-4 shadow-xs lg:block">
                                                 <router-link to="/dopyt" class="block font-semibold text-blue-700 underline hover:text-blue-900">Požiadať o cenovú ponuku</router-link>
                                           </div>
                                     </div>

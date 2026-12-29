@@ -19,11 +19,12 @@ import DeliveryAddressFields from "../forms/DeliveryAddressFields.vue";
 import ShippingPaymentSelector from "../forms/ShippingPaymentSelector.vue";
 import EmailOrderImport from "./EmailOrderImport.vue";
 import buttonLink from "../layout/page/ButtonLink.vue";
+import { confirmDialog } from "../../models/confirmDialog";
 
 // Vlastná položka nemá obrázok — rovnaký zástupný ako pri produktoch bez fotky na serveri.
 const PLACEHOLDER_THUMB = '/web/images/product-placeholder.svg';
 const checkoutsStore = useCheckouts();
-const { getCarts, getCheckout, note, attachments, delivery, deliverToOtherAddress, customerDraft } = storeToRefs(checkoutsStore);
+const { getCarts, getCheckout, note, customerOrderNumber, attachments, delivery, deliverToOtherAddress, customerDraft } = storeToRefs(checkoutsStore);
 const {
       removeCart,
       storeCheckout,
@@ -51,6 +52,8 @@ const adjustment = computed(() => isStaff.value ? adjustmentAmount(getCheckout.v
 const isSuperAdmin = computed(() => Boolean(getUser.value?.roles?.includes("super-admin")));
 const notifyCustomer = ref(true);
 const showSubmitModal = ref(false);
+const acceptedTerms = ref(false);
+const termsError = ref("");
 const emailImport = ref(null);
 // Zákazník doplnený z e-mailu bez rozpoznaných položiek: formulár sa musí
 // zobraziť aj pri prázdnom košíku, inak by doplnené údaje nebolo vidno.
@@ -100,6 +103,18 @@ const orderTotal = computed(() => {
       return Math.max(0, subtotal + Number(checkoutOptions.shippingPrice(items) ?? 0) + Number(checkoutOptions.paymentFee ?? 0));
 });
 
+const itemsNetTotal = computed(() => {
+      const itemsGross = Number(getCheckout.value?.grandTotal ?? 0);
+      const discount = Number(checkoutOptions.discountAmount ?? 0);
+      const factor = itemsGross > 0 ? Math.max(0, (itemsGross + adjustment.value - discount) / itemsGross) : 0;
+      const sum = getCarts.value.reduce((acc, product) => {
+            const lineGross = Number(product.active_price || 0) * Number(product.input_order || 0) * factor;
+            const rate = Number(product.vat ?? 23);
+            return acc + lineGross / (1 + rate / 100);
+      }, 0);
+      return Math.round(sum * 100) / 100;
+});
+
 // Po neúspešnom odoslaní presunieme zameranie na prvé chybné pole, aby ho zákazník nemusel hľadať.
 const focusFirstError = () => nextTick(() => {
       const field = document.querySelector('main [aria-invalid="true"], main input.border-red-500, main select.border-red-500, main textarea.border-red-500');
@@ -143,8 +158,14 @@ onBeforeUnmount(() => {
       customerDraft.value = { customer: { ...getCustomer.value }, isPrivatePerson: isPrivatePerson.value, fromEmail: customerFromEmail.value };
 });
 
-const clickEmptyBasket = () => {
-      if (!window.confirm("Skutočne vyprázniť košík!")) return;
+const clickEmptyBasket = async () => {
+      const ok = await confirmDialog({
+            title: "Vyprázdniť košík",
+            message: "Skutočne chcete vyprázdniť košík?",
+            confirmLabel: "Vyprázdniť",
+            tone: "danger",
+      });
+      if (!ok) return;
       resetCarts();
 };
 
@@ -154,8 +175,25 @@ const onClickForm = async () => {
       }
 
       if (!getCarts.value.length) {
-            return alert("Objednávka je prázdna!");
+            return;
       }
+
+      getCarts.value.forEach((item) => updateCartQuantity(item, item.input_order));
+
+      if (checkoutOptions.getCouponMode === 'have' && checkoutOptions.getCouponCode.trim() && !checkoutOptions.getCouponData) {
+            const valid = await checkoutOptions.validateCoupon(getCheckout.value.grandTotal, getCustomer.value?.email || null);
+            if (!valid) {
+                  return;
+            }
+      }
+
+      if (!isStaff.value && !acceptedTerms.value) {
+            termsError.value = "Pred odoslaním potvrďte oboznámenie sa s obchodnými podmienkami.";
+            await nextTick();
+            document.getElementById("cart-accept-terms")?.focus();
+            return;
+      }
+      termsError.value = "";
 
       // Super-admin zadáva objednávku za zákazníka — nech si sám zvolí,
       // či mu má odísť potvrdzovací e-mail.
@@ -398,6 +436,17 @@ const submitOrder = async (sendNotification = notifyCustomer.value) => {
                                         <button v-if="isSuperAdmin" type="button" class="text-sm font-semibold text-blue-800 underline hover:text-blue-950" @click="emailImport?.open()">Doplniť z e-mailu pomocou AI</button>
                                     </template>
                                 </CustomerFormFields>
+                                <div v-if="!isPrivatePerson" class="mt-4 rounded-lg border border-blue-100 bg-blue-50/70 p-4">
+                                    <label for="cart-customer-order-number" class="mb-1 block text-sm font-semibold text-blue-950">
+                                        Číslo vašej objednávky / zmluvy <span class="font-normal text-blue-800">(nepovinné)</span>
+                                    </label>
+                                    <p class="mb-2 text-xs text-blue-900">
+                                        Pre obce, školy a firmy – uvedieme ho v evidencii objednávky. Obecným úradom a školám posielame tovar automaticky na faktúru so splatnosťou 14 dní.
+                                    </p>
+                                    <input id="cart-customer-order-number" v-model="customerOrderNumber" type="text" maxlength="100" autocomplete="off"
+                                        class="w-full rounded-lg border border-blue-200 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500"
+                                        placeholder="Napr. OBJ-2027/15" />
+                                </div>
                                 <div class="mt-4">
                                     <label class="mb-1.5 block text-sm font-semibold text-gray-700">Poznámka k objednávke</label>
                                     <input v-model="note" type="text" aria-label="Poznámka k objednávke" autocomplete="off" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500" placeholder="Poznámka" />
@@ -499,19 +548,39 @@ const submitOrder = async (sendNotification = notifyCustomer.value) => {
                                     <h2 class="text-sm font-semibold text-gray-700">Doprava a platba</h2>
                                 </div>
                                 <div class="px-5 py-4">
-                                    <ShippingPaymentSelector :cartTotal="getCheckout.grandTotal" :adjustment="adjustment" />
+                                    <ShippingPaymentSelector :cartTotal="getCheckout.grandTotal" :adjustment="adjustment" :netTotal="itemsNetTotal" />
+
+                                    <div v-if="!isStaff" class="mt-4">
+                                        <label for="cart-accept-terms" class="flex items-start gap-2.5 text-xs leading-5 text-gray-700">
+                                            <input
+                                                id="cart-accept-terms"
+                                                v-model="acceptedTerms"
+                                                type="checkbox"
+                                                :aria-invalid="!!termsError"
+                                                class="mt-0.5 rounded-sm border-gray-300 text-blue-700 focus:ring-blue-500"
+                                                @change="termsError = ''"
+                                            />
+                                            <span>
+                                                Oboznámil/a som sa s
+                                                <router-link :to="{ name: 'public.obchodne.podmienky' }" target="_blank" class="font-semibold text-blue-800 underline hover:text-blue-950">obchodnými podmienkami</router-link>
+                                                (vrátane poučenia o odstúpení od zmluvy a zákazkovej výrobe) a
+                                                <router-link :to="{ name: 'public.ochranaOsobnychUdajov' }" target="_blank" class="font-semibold text-blue-800 underline hover:text-blue-950">ochranou osobných údajov</router-link>.
+                                            </span>
+                                        </label>
+                                        <p v-if="termsError" role="alert" class="mt-1.5 text-xs font-semibold text-red-600">{{ termsError }}</p>
+                                    </div>
 
                                     <button
                                         type="button"
                                         @click="onClickForm"
                                         :disabled="isSubmitting || !getCarts.length"
-                                        class="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-gray-400"
+                                        class="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-gray-400"
                                     >
                                         <svg v-if="isSubmitting" class="h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
                                         </svg>
-                                        {{ isSubmitting ? 'Odosielam...' : 'Odoslať objednávku' }}
+                                        {{ isSubmitting ? 'Odosielam...' : (isStaff ? 'Vytvoriť objednávku' : 'Objednávka s povinnosťou platby') }}
                                     </button>
                                 </div>
                             </div>
@@ -527,8 +596,8 @@ const submitOrder = async (sendNotification = notifyCustomer.value) => {
                         <div class="text-lg font-bold text-blue-800">{{ formatPrice(orderTotal) }} €</div>
                     </div>
                     <button type="button" @click="onClickForm" :disabled="isSubmitting"
-                        class="ml-auto inline-flex items-center justify-center rounded-lg bg-blue-700 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-gray-400">
-                        {{ isSubmitting ? 'Odosielam...' : 'Odoslať objednávku' }}
+                        class="ml-auto inline-flex items-center justify-center rounded-lg bg-blue-700 px-4 py-3 text-xs font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-gray-400 sm:text-sm">
+                        {{ isSubmitting ? 'Odosielam...' : (isStaff ? 'Vytvoriť objednávku' : 'Objednávka s povinnosťou platby') }}
                     </button>
                 </div>
 

@@ -174,6 +174,15 @@ export const useProducts = defineStore('products', () => {
         }
     };
 
+    const fetchCatalogVariants = async (): Promise<void> => {
+        try {
+            const response = await axiosInstance.get('/catalog-variants');
+            products.value = response.data.data ?? [];
+        } catch {
+            // Len pre internú obsluhu — neadmin účtom nebudeme zobrazovať chybu 403.
+        }
+    };
+
     const fetchProduct = async (id: number | string): Promise<void> => {
         const requestId = ++productRequestId;
         product.value = defaultProduct();
@@ -186,8 +195,14 @@ export const useProducts = defineStore('products', () => {
                 return;
             }
 
-            product.value = await response.data;
-            useImages().setImages(response.data.images);
+            const data = response.data;
+            product.value = {
+                ...data,
+                categories: Array.isArray(data.categories)
+                    ? data.categories.map((c: any) => (typeof c === 'object' && c !== null ? c.id : c))
+                    : [],
+            };
+            useImages().setImages(data.images);
         } catch (e) {
             useErrors().setErrors(e);
         }
@@ -380,6 +395,7 @@ export const useProducts = defineStore('products', () => {
         getVariants,
         variantErrors,
         fetchProducts,
+        fetchCatalogVariants,
         fetchProduct,
         updateProduct,
         storeProduct,

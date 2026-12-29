@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref, onMounted, onBeforeUnmount } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 import { useUsers as useUser } from "../../store/StoreUsers";
@@ -43,10 +43,15 @@ const onClickItem = (item: Page) => {
             case 'products.index': useProduct().setPaginator(item.URL); break;
             case 'stocks.index': useStock().setPaginator(item.URL); break;
             case 'announcements.index': useAnnouncement().setPaginator(item.URL); break;
-            case 'public.contactUs': break;
-            case 'sales.index': break;
+            case 'public.contactUs':
+            case 'public.obchodne.podmienky':
+            case 'public.ochranaOsobnychUdajov':
+            case 'public.shippingPayment':
+            case 'public.advisor':
+            case 'sales.request':
+            case 'sales.index':
             case 'sales.quotes.index': break;
-            default: console.warn(`Unknown route: ${item.ROUTE}`);
+            default: break;
       }
 };
 
@@ -62,6 +67,10 @@ onMounted(() => {
             fetchUser();
       }
       getlocalStorage();
+});
+
+onBeforeUnmount(() => {
+      desktopQuery.removeEventListener("change", syncDesktop);
 });
 </script>
 
@@ -106,6 +115,7 @@ onMounted(() => {
                                     class="ml-1 rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 focus:outline-hidden"
                                     @click="mobileMenuOpen = !mobileMenuOpen"
                                     aria-label="Menu"
+                                    :aria-expanded="mobileMenuOpen"
                               >
                                     <svg v-if="!mobileMenuOpen" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                           <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />

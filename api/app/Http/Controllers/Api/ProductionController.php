@@ -298,7 +298,14 @@ class ProductionController extends Controller
         $rows = OrderMessage::unreadFor($request->user())->selectRaw('order_id, count(*) as unread, max(created_at) as last_at')->groupBy('order_id')->orderByDesc('last_at')->limit(50)->get();
         $orders = Order::whereIn('id', $rows->pluck('order_id'))->get()->keyBy('id');
 
-        return $rows->map(fn ($row) => ['order_id' => $row->order_id, 'serial_number' => $orders[$row->order_id]->serial_number, 'company' => $orders[$row->order_id]->billing->company,
-            'unread' => (int) $row->unread, 'last_at' => $row->last_at])->values();
+        return $rows
+            ->filter(fn ($row) => $orders->has($row->order_id))
+            ->map(fn ($row) => [
+                'order_id' => $row->order_id,
+                'serial_number' => $orders[$row->order_id]->serial_number,
+                'company' => $orders[$row->order_id]->billing->company,
+                'unread' => (int) $row->unread,
+                'last_at' => $row->last_at,
+            ])->values();
     }
 }

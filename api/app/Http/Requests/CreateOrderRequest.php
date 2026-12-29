@@ -54,11 +54,12 @@ class CreateOrderRequest extends OrderRequest
             'orderProducts.*.variant_id' => ['nullable', 'integer', Rule::exists('product_variants', 'id')->whereNull('deleted_at')],
             'orderProducts.*.input_order' => ['required', 'integer', 'min:1', 'max:100000'],
             'note' => ['nullable', 'string', 'max:1000'],
+            'customer_order_number' => ['nullable', 'string', 'max:100'],
             'wants_coupon' => ['boolean'],
             'notify_customer' => ['sometimes', 'boolean'],
             // Košík naplnený z objednávky z e-mailu (EmailOrderDraft)
             'email_order_draft_id' => $this->user('sanctum')?->isStaff()
-                ? ['nullable', 'integer', Rule::exists('email_order_drafts', 'id')->whereNull('order_id')] : ['prohibited'],
+                ? ['nullable', 'integer', Rule::exists('email_order_drafts', 'id')->whereNull('order_id')->whereNull('sales_quote_id')] : ['prohibited'],
             // Povinná len ak je v admine aspoň jedna aktívna doprava, inak by sa
             // objednávka nedala odoslať vôbec.
             'shipping_method_id' => [ShippingMethod::where('active', true)->exists() ? 'required' : 'nullable', 'integer', Rule::exists('shipping_methods', 'id')->where('active', true)->whereNull('deleted_at')],

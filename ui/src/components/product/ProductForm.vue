@@ -230,8 +230,20 @@ const buttonBack = { name: 'Späť', spinner: true, link: '/products', icon: 'ar
                         <div class="border-b border-gray-100 px-6 py-3">
                             <h2 class="text-sm font-semibold uppercase tracking-wide text-gray-500">Dostupnosť</h2>
                         </div>
-                        <div class="px-6 py-5">
+                        <div class="px-6 py-5 space-y-4">
                             <label class="flex cursor-pointer items-start gap-3">
+                                <input type="checkbox" v-model="getProduct.published"
+                                    class="mt-0.5 h-4 w-4 rounded-sm border-gray-300 text-blue-600 focus:ring-blue-500" />
+                                <span>
+                                    <span class="block text-sm font-medium text-gray-700">
+                                        Publikovaný v e-shope
+                                    </span>
+                                    <span class="block text-xs text-gray-500">
+                                        Ak je vypnuté, produkt je skrytý z verejného katalógu a vidí ho iba personál.
+                                    </span>
+                                </span>
+                            </label>
+                            <label class="flex cursor-pointer items-start gap-3 border-t border-gray-100 pt-4">
                                 <input type="checkbox" v-model="getProduct.made_to_order"
                                     class="mt-0.5 h-4 w-4 rounded-sm border-gray-300 text-blue-600 focus:ring-blue-500" />
                                 <span>

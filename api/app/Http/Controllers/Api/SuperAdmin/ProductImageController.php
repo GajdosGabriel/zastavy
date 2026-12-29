@@ -46,7 +46,10 @@ class ProductImageController extends Controller
     {
         Gate::authorize('delete', $image);
 
-        $product->images()->whereKey($image->id)->delete();
+        abort_unless((int) $image->imageable_id === (int) $product->id && $image->imageable_type === $product->getMorphClass(), 404);
+
+        \App\Support\Media::delete($image->disk, $image->path);
+        $image->delete();
 
         return response()->noContent();
     }

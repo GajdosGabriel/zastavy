@@ -86,19 +86,19 @@ class UserResource extends JsonResource
             $items[] = ['NAME' => 'Objednávky', 'ROUTE' => 'orders.index', 'URL' => route('orders.index'), 'ICON' => 'badge'];
         }
 
-        if ($user->can('products.viewAny')) {
+        if ($user->hasAnyRole(['super-admin', 'admin']) && $user->can('products.viewAny')) {
             $items[] = ['NAME' => 'Produkty', 'ROUTE' => 'products.index', 'URL' => route('products.index'), 'ICON' => ''];
         }
 
-        if ($user->can('customers.viewAny')) {
+        if ($user->hasAnyRole(['super-admin', 'admin']) && $user->can('customers.viewAny')) {
             $items[] = ['NAME' => 'Zákazníci', 'ROUTE' => 'customers.index', 'URL' => route('customers.index'), 'ICON' => ''];
         }
 
-        if ($user->can('users.viewAny')) {
+        if ($user->hasAnyRole(['super-admin', 'admin']) && $user->can('users.viewAny')) {
             $items[] = ['NAME' => 'Používatelia', 'ROUTE' => 'users.index', 'URL' => route('users.index'), 'ICON' => ''];
         }
 
-        if ($user->can('stocks.viewAny')) {
+        if ($user->hasAnyRole(['super-admin', 'admin']) && $user->can('stocks.viewAny')) {
             $items[] = ['NAME' => 'Sklad', 'ROUTE' => 'stocks.index', 'URL' => route('stocks.index'), 'ICON' => ''];
         }
 
@@ -130,6 +130,8 @@ class UserResource extends JsonResource
 
             $items[] = ['NAME' => 'Komunikácia', 'ROUTE' => null, 'URL' => null, 'ACTION' => 'header'];
             $items[] = ['NAME' => 'Oznamy',   'ROUTE' => 'announcements.index', 'URL' => '/oznamy', 'ACTION' => null];
+            $items[] = ['NAME' => 'Objednávky z e-mailu', 'ROUTE' => 'orders.email-drafts', 'URL' => '/objednavky/z-emailu', 'ACTION' => null];
+            $items[] = ['NAME' => 'Šablóny správ', 'ROUTE' => 'sales.templates', 'URL' => '/predaj/sablony', 'ACTION' => null];
 
             $items[] = ['NAME' => 'Systém', 'ROUTE' => null, 'URL' => null, 'ACTION' => 'header'];
             $items[] = ['NAME' => 'Denník udalostí',     'ROUTE' => 'system-logs.index',      'URL' => '/admin/dennik',              'ACTION' => null];
@@ -149,6 +151,9 @@ class UserResource extends JsonResource
     private static function publicNavigation(): array
     {
         return [
+            ['NAME' => 'Cenová ponuka', 'ROUTE' => 'sales.request', 'URL' => '/dopyt', 'ICON' => ''],
+            ['NAME' => 'Doprava a platba', 'ROUTE' => 'public.shippingPayment', 'URL' => '/doprava-a-platba', 'ICON' => ''],
+            ['NAME' => 'Poradca', 'ROUTE' => 'public.advisor', 'URL' => '/poradca', 'ICON' => ''],
             ['NAME' => 'Kontakt', 'ROUTE' => 'public.contactUs', 'URL' => '/kontakt', 'ICON' => ''],
         ];
     }

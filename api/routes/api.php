@@ -83,21 +83,27 @@ Route::post('customer-check', CustomerCheckController::class)
     ->middleware('throttle:60,1')
     ->name('customer-check');
 
-Route::get('/public-orders/{uuid}', [PublicOrderController::class, 'show'])->name('public-orders.show');
+Route::get('/public-orders/{uuid}', [PublicOrderController::class, 'show'])
+    ->middleware('throttle:60,1')
+    ->whereUuid('uuid')
+    ->name('public-orders.show');
 
 // Zmena adresy doručenia z odkazu v potvrdzovacom e-maile. Prístup stráži
 // `delivery_token`, nie uuid — viď PublicDeliveryAddressController.
 // Throttle proti hádaniu tokenu.
 Route::middleware('throttle:20,1')->group(function () {
     Route::get('/public-orders/{uuid}/delivery-address', [PublicDeliveryAddressController::class, 'show'])
+        ->whereUuid('uuid')
         ->name('public-orders.delivery-address.show');
     Route::put('/public-orders/{uuid}/delivery-address', [PublicDeliveryAddressController::class, 'update'])
+        ->whereUuid('uuid')
         ->name('public-orders.delivery-address.update');
 });
 // Prílohy verejného detailu — prístup chráni len ťažko uhádnuteľné uuid objednávky,
 // rovnako ako samotný detail. Throttle proti hádaniu uuid.
 Route::get('/public-orders/{uuid}/attachments/{attachment}', [PublicOrderController::class, 'downloadAttachment'])
     ->middleware('throttle:60,1')
+    ->whereUuid('uuid')
     ->whereNumber('attachment')
     ->name('public-orders.attachments.show');
 
@@ -116,6 +122,39 @@ Route::post('/coupons/validate', [CouponController::class, 'validate'])
 
 Route::middleware(['auth:sanctum', DashboardMiddleware::class])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard.index');
+    Route::get('/catalog-variants', function (Request $request) {
+        abort_unless($request->user()?->isStaff(), 403);
+
+        $products = \App\Models\Product::query()
+            ->with(['variants' => fn ($q) => $q->orderBy('sort_order')->orderBy('id')])
+            ->orderBy('name')
+            ->get(['id', 'name', 'code', 'vat', 'unit_value', 'published', 'made_to_order']);
+
+        return response()->json([
+            'data' => $products->map(fn ($product) => [
+                'id' => $product->id,
+                'name' => $product->name,
+                'code' => $product->code,
+                'vat' => $product->vat,
+                'unit_value' => $product->unit_value,
+                'published' => (bool) $product->published,
+                'made_to_order' => (bool) $product->made_to_order,
+                'variants' => $product->variants->map(fn ($variant) => [
+                    'id' => $variant->id,
+                    'product_id' => $variant->product_id,
+                    'code' => $variant->code,
+                    'name' => $variant->name,
+                    'price' => $variant->price,
+                    'sale_price' => $variant->sale_price,
+                    'active_price' => $variant->active_price,
+                    'min_order' => $variant->min_order,
+                    'is_default' => (bool) $variant->is_default,
+                    'published' => (bool) $variant->published,
+                    'quantity' => $variant->quantity,
+                ])->values(),
+            ])->values(),
+        ]);
+    })->name('catalog-variants.index');
     Route::get('/dashboard/notifications', [DashboardController::class, 'notifications'])->name('dashboard.notifications');
     Route::get('/dashboard/alerts', [StaffAlertController::class, 'index'])->name('dashboard.alerts.index');
     Route::post('/dashboard/alerts/read-all', [StaffAlertController::class, 'readAll'])->name('dashboard.alerts.read-all');

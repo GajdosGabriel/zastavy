@@ -1,0 +1,1 @@
+import{ut as e,xt as t}from"./index-CyBZ0Kng.js";import{p as n}from"./BaseLayout-DJRcTst1.js";var r={},i={class:`text-red-600 text-sm align-top leading-none`,"aria-label":`povinné pole`};function a(n,r){return t(),e(`span`,i,`*`)}var o=n(r,[[`render`,a]]);export{o as t};

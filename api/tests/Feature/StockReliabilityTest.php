@@ -68,7 +68,7 @@ class StockReliabilityTest extends TestCase
             [$order, $item, $variant] = $this->fixture($stock, 4, $custom);
             $shippingId = $this->prepare($order);
             $this->putJson('/api/orders/'.$order->id.'/shippings/'.$shippingId, ['notify_customer' => false])->assertSuccessful();
-            $this->assertEquals($stock === null ? null : -4, $variant->fresh()->quantity);
+            $this->assertEquals($stock === null ? null : 0, $variant->fresh()->quantity);
         }
     }
 

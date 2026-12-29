@@ -14,7 +14,7 @@ const { login } = useUser();
 const form = reactive({
     email: "",
     password: "",
-    // device_name: "browser",
+    remember: true,
 });
 
 const onClickForm = async () => {
@@ -71,10 +71,10 @@ const onClickForm = async () => {
                         <label for="remember_me" class="inline-flex items-center gap-2 text-sm text-slate-600">
                             <input
                                 id="remember_me"
+                                v-model="form.remember"
                                 type="checkbox"
                                 class="rounded-sm border-slate-300 text-blue-600 focus:ring-blue-500"
                                 name="remember"
-                                checked
                             />
                             Uložiť prihlásenie
                         </label>

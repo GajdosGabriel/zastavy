@@ -38,7 +38,7 @@ onMounted(() => {
                                                             Gajdoš Gabriel-Reprezent
                                                       </h2>
                                                       <div class="mt-4 space-y-2 text-slate-700">
-                                                            <p>Slatinská 14, 921 07 Bratislava</p>
+                                                            <p>Slatinská 14, 821 07 Bratislava</p>
                                                             <p>
                                                                   <span class="font-semibold text-slate-900">Email:</span>
                                                                   <a class="text-blue-800 underline-offset-4 hover:underline"
@@ -71,7 +71,11 @@ onMounted(() => {
                                                             </p>
                                                             <p>
                                                                   <span class="font-semibold text-slate-900">DIČ:</span>
-                                                                  SK1020747398
+                                                                  1020747398
+                                                            </p>
+                                                            <p>
+                                                                  <span class="font-semibold text-slate-900">IČ DPH:</span>
+                                                                  SK1020747398 <span class="text-sm text-slate-500">(platiteľ DPH)</span>
                                                             </p>
                                                       </div>
                                                 </article>
@@ -111,7 +115,7 @@ onMounted(() => {
                                                             Gajdoš Gabriel - Reprezent
                                                       </strong>
                                                       Slatinská 14<br />
-                                                      921 07 Bratislava
+                                                      821 07 Bratislava
                                                 </address>
                                           </div>
 

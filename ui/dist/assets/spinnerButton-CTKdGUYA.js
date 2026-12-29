@@ -1,0 +1,1 @@
+import{mt as e,ut as t,xt as n}from"./index-CyBZ0Kng.js";var r={class:`loader`,style:{margin:`auto`}},i=e({__name:`spinnerButton`,setup(e){return(e,i)=>(n(),t(`div`,r))}});export{i as t};

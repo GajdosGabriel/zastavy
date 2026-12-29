@@ -35,7 +35,7 @@ class OrderProductController extends Controller
             'price'              => ['required', 'numeric', 'min:0'],
         ]);
 
-        $variant = $request->boolean('is_custom') ? null : ProductVariant::findOrFail($request->product_variant_id);
+        $variant = $request->boolean('is_custom') ? null : ProductVariant::with('product')->findOrFail($request->product_variant_id);
 
         $orderProduct = DB::transaction(function () use ($order, $variant, $request) {
             $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();

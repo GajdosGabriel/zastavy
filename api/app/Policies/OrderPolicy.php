@@ -87,8 +87,16 @@ class OrderPolicy
 
     private function ownsOrder(User $user, Order $order): bool
     {
-        if ($user->hasRole('super-admin')) {
+        if ($user->hasRole('super-admin') || $user->hasAnyRole(['warehouse', 'manager'])) {
             return true;
+        }
+
+        if ($user->isStaff()) {
+            return $order->user_id === $user->id
+                || ($order->customer_id !== null && Order::query()
+                    ->where('user_id', $user->id)
+                    ->where('customer_id', $order->customer_id)
+                    ->exists());
         }
 
         return $order->user_id === $user->id

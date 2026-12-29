@@ -19,10 +19,13 @@ const isLoading = ref(false);
 const loadedAt = ref<Date | null>(null);
 const now = ref(new Date());
 
+const STAFF_ROLES = ['super-admin', 'admin', 'manager', 'sales', 'warehouse'];
+const isStaff = computed(() => Boolean(getUser.value?.roles?.some((role: string) => STAFF_ROLES.includes(role))));
 const isSuperAdmin = computed(() => getUser.value?.roles?.includes('super-admin'));
 const canCreateOrder = computed(() => Boolean(getUser.value?.can?.['orders.create']));
 
 const fetchDashboard = async () => {
+      if (!isStaff.value) return;
       isLoading.value = true;
       try {
             const response = await axiosInstance.get('/dashboard');
@@ -180,7 +183,7 @@ const logStatusClass = (status: string | null) => status === 'failed'
 
 // ── Správa ───────────────────────────────────────────────────
 const adminLinks = computed(() => [
-      { route: 'announcements.index', label: 'Oznamy a bannery', hint: 'Horný banner, dolný oznam, termíny', show: true },
+      { route: 'announcements.index', label: 'Oznamy a bannery', hint: 'Horný banner, dolný oznam, termíny', show: isSuperAdmin.value },
       { route: 'coupons.index', label: 'Kupóny', hint: 'Zľavy, limity, platnosť', show: isSuperAdmin.value },
       { route: 'shipping-methods.index', label: 'Spôsoby dopravy', hint: 'Ceny a doprava zdarma', show: isSuperAdmin.value },
       { route: 'payment-methods.index', label: 'Spôsoby platby', hint: 'Poplatky a poradie', show: isSuperAdmin.value },
@@ -219,6 +222,26 @@ const adminLinks = computed(() => [
                               </div>
                         </header>
 
+                        <!-- Zákaznícky portál (pre neprihlásenú obsluhu / portálových zákazníkov) -->
+                        <div v-if="!isStaff" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                              <router-link :to="{ name: 'orders.index' }"
+                                    class="group rounded-lg border border-slate-200 bg-white p-5 shadow-xs transition hover:border-blue-300 hover:bg-blue-50">
+                                    <h2 class="text-lg font-semibold text-slate-900">Moje objednávky →</h2>
+                                    <p class="mt-1 text-sm text-slate-600">Prehľad prijatých a vybavených objednávok vašej organizácie.</p>
+                              </router-link>
+                              <router-link :to="{ name: 'public.index' }"
+                                    class="group rounded-lg border border-slate-200 bg-white p-5 shadow-xs transition hover:border-blue-300 hover:bg-blue-50">
+                                    <h2 class="text-lg font-semibold text-slate-900">Katalóg tovaru →</h2>
+                                    <p class="mt-1 text-sm text-slate-600">Prezrieť vlajky, zástavy a štátne symboly v ponuke.</p>
+                              </router-link>
+                              <router-link :to="{ name: 'sales.request' }"
+                                    class="group rounded-lg border border-slate-200 bg-white p-5 shadow-xs transition hover:border-blue-300 hover:bg-blue-50">
+                                    <h2 class="text-lg font-semibold text-slate-900">Požiadať o cenovú ponuku →</h2>
+                                    <p class="mt-1 text-sm text-slate-600">Nezáväzný dopyt pre obce, školy a firmy.</p>
+                              </router-link>
+                        </div>
+
+                        <template v-else>
                         <!-- Čo treba riešiť -->
                         <div>
                               <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
@@ -413,8 +436,8 @@ const adminLinks = computed(() => [
                                                 <li v-if="!logs.length" class="px-5 py-6 text-center text-sm text-slate-500">Zatiaľ žiadne záznamy.</li>
                                           </ul>
                                     </div>
-                                    <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">Správa obchodu</h2>
-                                    <div class="grid gap-3 sm:grid-cols-2">
+                                    <h2 v-if="adminLinks.length" class="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">Správa obchodu</h2>
+                                    <div v-if="adminLinks.length" class="grid gap-3 sm:grid-cols-2">
                                           <router-link v-for="link in adminLinks" :key="link.route" :to="{ name: link.route }"
                                                 class="group rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-xs transition hover:border-blue-300 hover:bg-blue-50">
                                                 <div class="flex items-center justify-between font-semibold text-slate-800">
@@ -426,6 +449,7 @@ const adminLinks = computed(() => [
                                     </div>
                               </div>
                         </div>
+                        </template>
                   </section>
             </template>
       </BaseLayout>

@@ -1,12 +1,12 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import BaseLayout from '../layout/BaseLayout.vue';
 import CustomerFormFields from '../forms/CustomerFormFields.vue';
 import RequiredMark from '../forms/RequiredMark.vue';
 import axios from '../../axiosInstance';
-import useCheckouts, { CUSTOMER_STORAGE_KEY } from '../../store/StoreCheckouts';
+import useCheckouts, { ATTACHMENT_EXTENSIONS, ATTACHMENT_MAX_FILES, ATTACHMENT_MAX_SIZE, CUSTOMER_STORAGE_KEY } from '../../store/StoreCheckouts';
 import useCustomers from '../../store/StoreCustomers';
 import useErrors from '../../store/StoreErrors';
 import { salesError } from '../../models/sales';
@@ -15,8 +15,10 @@ import { formatFileSize } from '../../models/functions';
 const router = useRouter();
 
 const checkoutsStore = useCheckouts();
-const { getCarts, attachments, customerDraft } = storeToRefs(checkoutsStore);
-const { getlocalStorage, addAttachments, removeAttachment } = checkoutsStore;
+const { getCarts, customerDraft } = storeToRefs(checkoutsStore);
+const { getlocalStorage } = checkoutsStore;
+// Vlastný zoznam príloh dopytu — nesmie sa miešať s prílohami v košíku.
+const quoteAttachments = ref([]);
 
 const customersStore = useCustomers();
 const { getCustomer } = storeToRefs(customersStore);
@@ -27,7 +29,9 @@ const { getFieldErrors } = storeToRefs(errorsStore);
 
 // Rovnaké polia a povinnosť, aké čaká SalesQuoteController::store.
 const CUSTOMER_FIELDS = ['company', 'name', 'email', 'phone', 'street', 'postcode', 'city', 'ico', 'dic', 'ic_dic'];
-const REQUIRED_FIELDS = ['company', 'name', 'email', 'phone', 'street', 'postcode', 'city'];
+const isPrivatePerson = ref(false);
+watch(isPrivatePerson, (value) => { if (value) Object.assign(getCustomer.value, { company: '', ico: '', dic: '', ic_dic: '' }); });
+const REQUIRED_FIELDS = computed(() => (isPrivatePerson.value ? [] : ['company']).concat(['name', 'email', 'phone', 'street', 'postcode', 'city']));
 
 const brief = ref('');
 const busy = ref(false);
@@ -72,14 +76,36 @@ const briefError = computed(() => {
 });
 
 const missingFields = () => [
-    ...REQUIRED_FIELDS.filter((field) => !String(getCustomer.value?.[field] ?? '').trim()),
+    ...REQUIRED_FIELDS.value.filter((field) => !String(getCustomer.value?.[field] ?? '').trim()),
     ...(brief.value.trim() ? [] : ['brief']),
 ];
 
 const onPickAttachments = (event) => {
-    attachmentErrors.value = addAttachments(event.target.files);
-    // Reset inputu, aby sa dal ten istý súbor po odobratí vybrať znova.
+    const errors = [];
+    Array.from(event.target.files ?? []).forEach((file) => {
+        const extension = (file.name.split('.').pop() ?? '').toLowerCase();
+        if (quoteAttachments.value.length >= ATTACHMENT_MAX_FILES) {
+            errors.push(`Priložiť môžete najviac ${ATTACHMENT_MAX_FILES} súborov.`);
+            return;
+        }
+        if (!ATTACHMENT_EXTENSIONS.includes(extension)) {
+            errors.push(`${file.name}: nepodporovaný typ súboru.`);
+            return;
+        }
+        if (file.size > ATTACHMENT_MAX_SIZE) {
+            errors.push(`${file.name}: súbor je väčší ako ${ATTACHMENT_MAX_SIZE / 1024 / 1024} MB.`);
+            return;
+        }
+        if (!quoteAttachments.value.some((item) => item.name === file.name && item.size === file.size)) {
+            quoteAttachments.value.push(file);
+        }
+    });
+    attachmentErrors.value = [...new Set(errors)];
     event.target.value = '';
+};
+
+const removeQuoteAttachment = (index) => {
+    quoteAttachments.value.splice(index, 1);
 };
 
 const onBriefInput = () => errorsStore.clearFieldError('brief');
@@ -91,6 +117,8 @@ async function submit() {
     if (missingFields().length) {
         highlightRequired.value = true;
         error.value = 'Vyplňte povinné polia označené hviezdičkou.';
+        await nextTick();
+        document.querySelector('main [aria-invalid="true"], main input.border-red-500, main textarea.border-red-500')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
     }
 
@@ -108,10 +136,10 @@ async function submit() {
                 itemIndex++;
             }
         });
-        attachments.value.forEach((file, i) => data.append('attachments[' + i + ']', file));
+        quoteAttachments.value.forEach((file, i) => data.append('attachments[' + i + ']', file));
 
         const response = await axios.post('/quote-requests', data);
-        attachments.value = [];
+        quoteAttachments.value = [];
         await router.push('/ponuka/' + response.data.uuid + '#token=' + response.data.token);
     } catch (e) {
         if (e.response?.status === 422) {
@@ -192,7 +220,7 @@ async function submit() {
                                     />
                                     <button
                                         type="button"
-                                        :disabled="attachments.length >= 5"
+                                        :disabled="quoteAttachments.length >= 5"
                                         class="inline-flex items-center gap-2 rounded-lg border border-dashed border-gray-300 px-4 py-2 text-sm font-medium text-gray-600 transition hover:border-blue-400 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                                         @click="attachmentInput?.click()"
                                     >
@@ -202,9 +230,9 @@ async function submit() {
                                         Pridať súbor
                                     </button>
 
-                                    <ul v-if="attachments.length" class="mt-3 space-y-1.5">
+                                    <ul v-if="quoteAttachments.length" class="mt-3 space-y-1.5">
                                         <li
-                                            v-for="(file, index) in attachments"
+                                            v-for="(file, index) in quoteAttachments"
                                             :key="file.name + file.size"
                                             class="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm"
                                         >
@@ -215,7 +243,7 @@ async function submit() {
                                                     type="button"
                                                     class="rounded-sm p-1 text-gray-400 transition hover:bg-red-50 hover:text-red-600"
                                                     title="Odstrániť prílohu"
-                                                    @click="removeAttachment(index)"
+                                                    @click="removeQuoteAttachment(index)"
                                                 >
                                                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -238,8 +266,15 @@ async function submit() {
                                 <h2 class="text-base font-semibold text-gray-800">Kontaktné údaje</h2>
                             </div>
                             <div class="px-6 py-5">
-                                <p class="mb-4 text-sm text-gray-600">Súkromná osoba uvedie do poľa Názov firmy svoje meno.</p>
+                                <fieldset class="mb-4">
+                                    <legend class="sr-only">Typ zákazníka</legend>
+                                    <div class="filter-radio-group">
+                                        <label :class="['filter-radio-label min-h-9 text-sm', !isPrivatePerson && 'filter-radio-active']"><input type="radio" :value="false" v-model="isPrivatePerson" class="sr-only" />Firma / obec / škola</label>
+                                        <label :class="['filter-radio-label min-h-9 text-sm', isPrivatePerson && 'filter-radio-active']"><input type="radio" :value="true" v-model="isPrivatePerson" class="sr-only" />Súkromná osoba</label>
+                                    </div>
+                                </fieldset>
                                 <CustomerFormFields
+                                    :hideCompany="isPrivatePerson"
                                     :fieldErrors="getFieldErrors"
                                     :requiredFields="REQUIRED_FIELDS"
                                     :highlightRequired="highlightRequired"
@@ -276,6 +311,12 @@ async function submit() {
 
                                     <p v-if="error" role="alert" class="mt-3 text-sm font-semibold text-red-600">{{ error }}</p>
 
+                                    <p class="mt-3 text-xs leading-5 text-gray-500">
+                                        Odoslaním dopytu beriete na vedomie
+                                        <router-link :to="{ name: 'public.ochranaOsobnychUdajov' }" target="_blank" class="underline hover:text-blue-800">ochranu osobných údajov</router-link>
+                                        a
+                                        <router-link :to="{ name: 'public.obchodne.podmienky' }" target="_blank" class="underline hover:text-blue-800">obchodné podmienky</router-link>.
+                                    </p>
                                     <button
                                         type="button"
                                         @click="submit"

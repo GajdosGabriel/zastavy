@@ -1,10 +1,13 @@
 <script setup>
-import {ref,computed,onMounted} from 'vue';import {useRoute,useRouter} from 'vue-router';import BaseLayout from '../layout/BaseLayout.vue';import axios from '../../axiosInstance';
+import {ref,computed,onMounted,watch} from 'vue';import {useRoute,useRouter} from 'vue-router';import BaseLayout from '../layout/BaseLayout.vue';import axios from '../../axiosInstance';
 import {salesError,tokenHeaders,downloadSales,quoteLabels,quoteMessageLabels,money,quoteTotals,chosenItems} from '../../models/sales';
-const route=useRoute(),router=useRouter(),hash=new URLSearchParams(route.hash.slice(1)),token=hash.get('token')??'';
+import {confirmDialog} from '../../models/confirmDialog';
+const route=useRoute(),router=useRouter();
+const hashParams=computed(()=>new URLSearchParams((route.hash||'').slice(1)));
+const token=computed(()=>hashParams.value.get('token')??'');
 // Tlačidlo „Prijať ponuku“ z e-mailu: objednávku potvrdí až klik na stránke, nie samotné otvorenie odkazu
 // (poštové filtre odkazy v e-mailoch automaticky otvárajú).
-const quick=hash.get('prijat')==='1';
+const quick=computed(()=>hashParams.value.get('prijat')==='1');
 const quote=ref(null),error=ref(''),info=ref(''),busy=ref(false),name=ref(''),confirm=ref(false),choices=ref({});
 const message=ref({body:'',kind:'change_request'}),rejectOpen=ref(false),reason=ref('');
 const latest=computed(()=>quote.value?.versions?.[0]);
@@ -20,13 +23,14 @@ const pct=v=>Number(v).toLocaleString('sk-SK',{maximumFractionDigits:2})+' %';
 const date=v=>v?new Date(v).toLocaleDateString('sk-SK'):'';
 const dateTime=v=>v?new Date(v).toLocaleString('sk-SK'):'';
 async function run(fn,msg=''){if(busy.value)return;busy.value=true;error.value='';info.value='';try{await fn();info.value=msg;}catch(e){error.value=salesError(e);}finally{busy.value=false;}}
-async function load(){quote.value=(await axios.get('/public-quotes/'+route.params.uuid,{headers:tokenHeaders(token)})).data;name.value||=quote.value.customer?.name??'';}
+async function load(){quote.value=(await axios.get('/public-quotes/'+route.params.uuid,{headers:tokenHeaders(token.value)})).data;name.value||=quote.value.customer?.name??'';}
 onMounted(()=>run(load));
-const post=(path,body)=>axios.post('/public-quotes/'+quote.value.uuid+path,body,{headers:tokenHeaders(token)});
-function accept(direct=false){return run(async()=>{const {data}=await post('/accept',{version:quote.value.version,name:name.value,confirm:direct||confirm.value,choices:choices.value});await router.push('/objednavka/'+data.order_uuid);});}
+watch(()=>[route.params.uuid,route.hash],()=>run(load));
+const post=(path,body)=>axios.post('/public-quotes/'+quote.value.uuid+path,body,{headers:tokenHeaders(token.value)});
+function accept(direct=false){return run(async()=>{const {data}=await post('/accept',{version:quote.value.version,name:name.value,confirm:direct||confirm.value,choices:choices.value});await router.push({path:'/objednavka/'+data.order_uuid,query:data.delivery_token?{token:data.delivery_token}:{}});});}
 function send(){return run(async()=>{quote.value=(await post('/messages',{name:name.value,...message.value})).data;message.value.body='';},'Správu sme prijali, ozveme sa Vám.');}
-function reject(){if(!window.confirm('Naozaj odmietnuť ponuku?'))return;return run(async()=>{quote.value=(await post('/reject',{name:name.value,reason:reason.value})).data;rejectOpen.value=false;},'Ďakujeme za odpoveď. Ponuku sme označili ako odmietnutú.');}
-function pdf(){return run(()=>downloadSales('/public-quotes/'+quote.value.uuid+'/pdf','Cenova-ponuka-'+quote.value.number+'.pdf',token));}
+async function reject(){if(!(await confirmDialog({title:'Odmietnuť ponuku',message:'Naozaj chcete odmietnuť ponuku?',confirmLabel:'Odmietnuť',tone:'danger'})))return;return run(async()=>{quote.value=(await post('/reject',{name:name.value,reason:reason.value})).data;rejectOpen.value=false;},'Ďakujeme za odpoveď. Ponuku sme označili ako odmietnutú.');}
+function pdf(){return run(()=>downloadSales('/public-quotes/'+quote.value.uuid+'/pdf','Cenova-ponuka-'+quote.value.number+'.pdf',token.value));}
 const unitLabel=item=>item.snapshot.unit_value||'ks';
 </script>
 <template><BaseLayout><template #main><section class="col-span-12 mx-auto w-full max-w-4xl space-y-5 p-4">
@@ -41,13 +45,13 @@ const unitLabel=item=>item.snapshot.unit_value||'ks';
  <p class="text-sm">Objednávate podľa ponuky č. {{ quote.number }} v sume <strong>{{ money(totals.gross) }} s DPH</strong> ({{ money(totals.net) }} bez DPH).
   <span v-if="hasAlternatives"> Pri niektorých položkách si môžete vybrať iné množstvo v tabuľke nižšie — suma sa prepočíta.</span></p>
  <label class="block max-w-sm text-sm">Objednáva<input v-model="name" required maxlength="150" class="block w-full rounded-sm border bg-white p-2" /></label>
- <button :disabled="busy || !name.trim()" class="rounded-sm bg-blue-700 px-5 py-3 font-semibold text-white hover:bg-blue-800 disabled:opacity-50">Potvrdiť záväznú objednávku</button>
- <p class="text-xs text-gray-600">Kliknutím súhlasíte s ponukou, cenou a podmienkami. Objednávku Vám potvrdíme e-mailom.</p>
+ <button :disabled="busy || !name.trim()" class="rounded-sm bg-blue-700 px-5 py-3 font-semibold text-white hover:bg-blue-800 disabled:opacity-50">Objednávka s povinnosťou platby</button>
+ <p class="text-xs text-gray-600">Kliknutím súhlasíte s ponukou, cenou, <router-link :to="{ name: 'public.obchodne.podmienky' }" target="_blank" class="underline hover:text-blue-800">obchodnými podmienkami</router-link> a <router-link :to="{ name: 'public.ochranaOsobnychUdajov' }" target="_blank" class="underline hover:text-blue-800">ochranou osobných údajov</router-link>. Objednávku Vám potvrdíme e-mailom.</p>
 </form>
 <p v-if="!latest" class="rounded-sm bg-blue-50 p-3">{{ quoteLabels[quote.status] }}. Uložte si túto adresu stránky — obsahuje Váš prístup k dopytu. Keď ponuku nacenime, pošleme Vám e-mail a ponuku nájdete tu.</p>
 <div class="grid gap-1 text-sm sm:grid-cols-2"><p><strong>{{ quote.customer.company }}</strong><br>{{ quote.customer.name }} · {{ quote.customer.email }}</p><p>{{ quote.customer.street }}<br>{{ quote.customer.postcode }} {{ quote.customer.city }}<span v-if="quote.customer.ico"><br>IČO {{ quote.customer.ico }}</span></p></div>
 <details v-if="quote.brief || quote.attachments.length"><summary class="cursor-pointer font-semibold">Vaše zadanie</summary><p class="whitespace-pre-wrap">{{ quote.brief }}</p>
-<ul><li v-for="file in quote.attachments" :key="file.id"><button @click="run(()=>downloadSales('/public-quotes/'+quote.uuid+'/files/'+file.id,file.name,token))" class="underline">{{ file.name }}</button></li></ul></details>
+<ul><li v-for="file in quote.attachments" :key="file.id"><button @click="run(()=>downloadSales('/public-quotes/'+quote.uuid+'/files/'+file.id,file.name,token.value))" class="underline">{{ file.name }}</button></li></ul></details>
 
 <div v-if="latest" class="space-y-3 rounded-sm border p-4">
 <h2 class="font-semibold">Ponuka{{ latest.version > 1 ? ' – verzia ' + latest.version : '' }}, platná do {{ date(latest.valid_until) }}</h2>
@@ -82,8 +86,8 @@ const unitLabel=item=>item.snapshot.unit_value||'ks';
 
 <label v-if="open && latest" class="block max-w-sm text-sm">Vaše meno<input v-model="name" required maxlength="150" class="block w-full rounded-sm border p-2" /></label>
 <form v-if="canAccept" @submit.prevent="accept()" class="space-y-3 rounded-sm border border-blue-200 bg-blue-50/40 p-4"><h2 class="font-semibold">Prijať ponuku</h2>
-<label class="flex gap-2"><input v-model="confirm" required type="checkbox" />Súhlasím s ponukou, cenou a podmienkami. Prijatím vytvorím záväznú objednávku na {{ money(totals.gross) }} s DPH.</label>
-<button :disabled="busy || !name.trim()" class="rounded-sm bg-blue-700 p-3 text-white disabled:opacity-50">Prijať ponuku a objednať</button></form>
+<label class="flex gap-2"><input v-model="confirm" required type="checkbox" /><span>Súhlasím s ponukou, cenou, <router-link :to="{ name: 'public.obchodne.podmienky' }" target="_blank" class="font-medium text-blue-800 underline">obchodnými podmienkami</router-link> a <router-link :to="{ name: 'public.ochranaOsobnychUdajov' }" target="_blank" class="font-medium text-blue-800 underline">ochranou osobných údajov</router-link>. Prijatím vytvorím záväznú objednávku na {{ money(totals.gross) }} s DPH.</span></label>
+<button :disabled="busy || !name.trim()" class="rounded-sm bg-blue-700 p-3 text-white disabled:opacity-50">Objednávka s povinnosťou platby</button></form>
 
 <section v-if="quote.messages?.length || (open && latest)" class="space-y-3 rounded-sm border p-4"><h2 class="font-semibold">Otázka alebo úprava ponuky</h2>
 <div v-for="m in quote.messages" :key="m.id" class="rounded-sm px-3 py-2 text-sm" :class="m.direction === 'staff' ? 'bg-blue-50' : 'bg-gray-50'">

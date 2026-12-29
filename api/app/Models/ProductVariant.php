@@ -25,9 +25,100 @@ class ProductVariant extends Model
         'published'  => 'boolean',
         'price'      => 'decimal:2',
         'sale_price' => 'decimal:2',
+        'lowest_price_30d' => 'decimal:2',
         'discount'   => 'decimal:2',
         'weight'     => 'decimal:2',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (ProductVariant $variant) {
+            $price = (float) ($variant->price ?? 0);
+            $salePrice = (float) ($variant->sale_price ?? 0);
+            $isDiscounted = $salePrice > 0 && $salePrice < $price;
+
+            if (! $isDiscounted) {
+                $variant->lowest_price_30d = null;
+
+                return;
+            }
+
+            if ($variant->isDirty('lowest_price_30d') && $variant->lowest_price_30d !== null) {
+                return;
+            }
+
+            if (! $variant->exists) {
+                $variant->lowest_price_30d = $price;
+
+                return;
+            }
+
+            $wasPrice = (float) ($variant->getOriginal('price') ?? $price);
+            $wasSale = (float) ($variant->getOriginal('sale_price') ?? 0);
+            $wasDiscounted = $wasSale > 0 && $wasSale < $wasPrice;
+
+            if ($variant->lowest_price_30d === null || (! $wasDiscounted && ($variant->isDirty('sale_price') || $variant->isDirty('price')))) {
+                $minLogged = $variant->priceLogs()
+                    ->where('recorded_at', '>=', now()->subDays(30))
+                    ->min('price');
+                $priorActive = $wasDiscounted ? $wasSale : $wasPrice;
+                $candidates = array_filter([$minLogged !== null ? (float) $minLogged : null, $priorActive > 0 ? $priorActive : null], fn ($v) => $v !== null && $v > 0);
+                $variant->lowest_price_30d = $candidates ? min($candidates) : $price;
+            }
+        });
+
+        static::saved(function (ProductVariant $variant) {
+            if (! $variant->wasRecentlyCreated && ! $variant->wasChanged(['price', 'sale_price'])) {
+                return;
+            }
+
+            $active = (float) $variant->active_price;
+            if ($active <= 0) {
+                return;
+            }
+
+            if (! \Illuminate\Support\Facades\Schema::hasTable('product_variant_price_logs')) {
+                return;
+            }
+
+            if (! $variant->wasRecentlyCreated && ! $variant->priceLogs()->exists()) {
+                $origPrice = (float) ($variant->getOriginal('price') ?? 0);
+                $origSale = (float) ($variant->getOriginal('sale_price') ?? 0);
+                $origActive = $origSale > 0 ? $origSale : $origPrice;
+                if ($origActive > 0 && $origActive !== $active) {
+                    $variant->priceLogs()->create([
+                        'price' => $origActive,
+                        'recorded_at' => now()->subSecond(),
+                    ]);
+                }
+            }
+
+            $last = $variant->priceLogs()->latest('recorded_at')->latest('id')->first();
+            if (! $last || (float) $last->price !== $active) {
+                $variant->priceLogs()->create([
+                    'price' => $active,
+                    'recorded_at' => now(),
+                ]);
+            }
+        });
+    }
+
+    public function priceLogs()
+    {
+        return $this->hasMany(ProductVariantPriceLog::class);
+    }
+
+    public function getOmnibusPriceAttribute(): ?float
+    {
+        $price = (float) ($this->price ?? 0);
+        $salePrice = (float) ($this->sale_price ?? 0);
+
+        if ($salePrice <= 0 || $salePrice >= $price) {
+            return null;
+        }
+
+        return round((float) ($this->lowest_price_30d ?: $price), 2);
+    }
 
     public function setCodeAttribute($value): void
     {

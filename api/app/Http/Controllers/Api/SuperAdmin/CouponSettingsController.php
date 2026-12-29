@@ -25,11 +25,15 @@ class CouponSettingsController extends Controller
 
     public function show(): JsonResponse
     {
+        abort_unless(request()->user()?->hasRole('super-admin'), 403);
+
         return response()->json(['data' => $this->read()]);
     }
 
     public function update(Request $request): JsonResponse
     {
+        abort_unless($request->user()?->hasRole('super-admin'), 403);
+
         $data = $request->validate([
             'delay_days'           => 'required|integer|min:0|max:90',
             'valid_days'           => 'required|integer|min:7|max:365',

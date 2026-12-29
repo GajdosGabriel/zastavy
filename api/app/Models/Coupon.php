@@ -18,7 +18,7 @@ class Coupon extends Model
         'valid_to'   => 'date:Y-m-d',
     ];
 
-    public function isValid(float $cartTotal): bool
+    public function isValid(float $cartTotal, ?string $email = null): bool
     {
         if (! $this->active) {
             return false;
@@ -38,6 +38,12 @@ class Coupon extends Model
 
         if ($this->min_order_price !== null && $cartTotal < (float) $this->min_order_price) {
             return false;
+        }
+
+        if (filled($this->email) && $email !== null && trim($email) !== '') {
+            if (mb_strtolower(trim($this->email)) !== mb_strtolower(trim($email))) {
+                return false;
+            }
         }
 
         return true;

@@ -13,6 +13,7 @@ class CouponController extends Controller
         $request->validate([
             'code'       => 'required|string',
             'cart_total' => 'required|numeric|min:0',
+            'email'      => 'nullable|email|max:150',
         ]);
 
         $coupon = Coupon::where('code', strtoupper($request->code))->first();
@@ -21,8 +22,12 @@ class CouponController extends Controller
             return response()->json(['message' => 'Kupón neexistuje.'], 404);
         }
 
-        if (! $coupon->isValid((float) $request->cart_total)) {
-            return response()->json(['message' => 'Kupón nie je platný alebo nesplňuje podmienky.'], 422);
+        if (filled($coupon->email) && $request->filled('email') && mb_strtolower(trim($coupon->email)) !== mb_strtolower(trim((string) $request->email))) {
+            return response()->json(['message' => 'Tento zľavový kupón je viazaný na inú e-mailovú adresu.'], 422);
+        }
+
+        if (! $coupon->isValid((float) $request->cart_total, $request->input('email'))) {
+            return response()->json(['message' => 'Kupón nie je platný alebo nespĺňa podmienky.'], 422);
         }
 
         return response()->json([

@@ -1,15 +1,19 @@
 <script setup>
-import { onMounted } from 'vue';
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { formatPrice } from '../../models/functions';
 import { useCheckoutOptions } from '../../store/StoreCheckoutOptions';
+import useCustomers from '../../store/StoreCustomers';
 
 const props = defineProps({
     cartTotal: { type: Number, default: 0 },
     adjustment: { type: Number, default: 0 },
+    vatRate: { type: Number, default: 23 },
+    netTotal: { type: Number, default: null },
 });
 
 const store = useCheckoutOptions();
+const { getCustomer } = storeToRefs(useCustomers());
 
 // storeToRefs zachová reaktivitu pri destructuringu state + getterov.
 const {
@@ -52,7 +56,29 @@ const computedTotal = () => {
     return Math.max(0, total);
 };
 
-const onValidateCoupon = () => validateCoupon(props.cartTotal);
+const computedNet = computed(() => {
+    const total = computedTotal();
+    if (props.netTotal !== null && Number.isFinite(props.netTotal)) {
+        return Math.round((props.netTotal + (computedShippingPrice() + paymentFee.value) / 1.23) * 100) / 100;
+    }
+    const rate = Number(props.vatRate) || 23;
+    return Math.round((total / (1 + rate / 100)) * 100) / 100;
+});
+
+const computedVat = computed(() => Math.round((computedTotal() - computedNet.value) * 100) / 100);
+
+const onValidateCoupon = () => validateCoupon(props.cartTotal, getCustomer.value?.email || null);
+
+let revalidateTimer = null;
+watch(() => props.cartTotal, (newTotal) => {
+    if (!getCouponData.value) return;
+    clearTimeout(revalidateTimer);
+    revalidateTimer = setTimeout(() => {
+        validateCoupon(newTotal, getCustomer.value?.email || null);
+    }, 300);
+});
+
+onBeforeUnmount(() => clearTimeout(revalidateTimer));
 </script>
 
 <template>
@@ -216,9 +242,19 @@ const onValidateCoupon = () => validateCoupon(props.cartTotal);
                 <span>Zľava ({{ getCouponData?.code }})</span>
                 <span class="font-semibold">−{{ formatPrice(discountAmount) }} €</span>
             </div>
-            <div class="border-t border-gray-200 pt-2 flex justify-between">
-                <span class="font-semibold text-gray-900">Celkom s DPH</span>
-                <span class="text-lg font-bold text-blue-700">{{ formatPrice(computedTotal()) }} €</span>
+            <div class="border-t border-gray-200 pt-2 space-y-1">
+                <div class="flex justify-between text-xs text-gray-600">
+                    <span>Spolu bez DPH</span>
+                    <span>{{ formatPrice(computedNet) }} €</span>
+                </div>
+                <div class="flex justify-between text-xs text-gray-600">
+                    <span>DPH</span>
+                    <span>{{ formatPrice(computedVat) }} €</span>
+                </div>
+                <div class="flex justify-between pt-1">
+                    <span class="font-semibold text-gray-900">Celkom s DPH</span>
+                    <span class="text-lg font-bold text-blue-700">{{ formatPrice(computedTotal()) }} €</span>
+                </div>
             </div>
         </div>
     </div>

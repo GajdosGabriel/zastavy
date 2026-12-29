@@ -53,6 +53,13 @@
     </table>
     @endif
 
+    @if(!empty(trim($order->customer_order_number ?? '')))
+    <div class="info-block">
+        <p class="section-title">Číslo objednávky odberateľa</p>
+        <p>{{ $order->customer_order_number }}</p>
+    </div>
+    @endif
+
     @if(!empty(trim($order->note ?? '')))
     <div class="info-block">
         <p class="section-title">Poznámka</p>

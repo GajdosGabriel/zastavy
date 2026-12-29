@@ -24,7 +24,7 @@ const ordersStore = useOrders();
 const { getOrder, customer } = storeToRefs(ordersStore);
 const { fetchOrder, downloadAttachment, uploadAttachments, deleteAttachment } = ordersStore;
 
-const { fetchProducts } = useProducts();
+const { fetchCatalogVariants } = useProducts();
 const returnsStore = useReturns();
 const { getReturns } = storeToRefs(returnsStore);
 const { fetchReturns } = returnsStore;
@@ -41,19 +41,44 @@ const itemsSection = ref(null);
 const history = ref(null);
 
 onMounted(async () => {
-    fetchProducts();
     fetchReturns(orderId);
     try {
         await fetchOrder(orderId);
     } finally {
         isLoaded.value = true;
     }
+    if (getOrder.value?.permissions?.manageItems?.allowed) {
+        fetchCatalogVariants();
+    }
+    internalNoteDraft.value = getOrder.value?.internal_note ?? "";
     if (route.query.expedicia) {
         itemsMode.value = "prepare";
         await nextTick();
         itemsSection.value?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 });
+
+const internalNoteDraft = ref("");
+const savingInternalNote = ref(false);
+const internalNoteSaved = ref(false);
+const saveInternalNote = async () => {
+    if (savingInternalNote.value) return;
+    savingInternalNote.value = true;
+    internalNoteSaved.value = false;
+    try {
+        await axiosInstance.put(`/orders/${orderId}`, {
+            internal_note: internalNoteDraft.value.trim() || null,
+            notify_customer: false,
+        });
+        await fetchOrder(orderId);
+        internalNoteDraft.value = getOrder.value?.internal_note ?? "";
+        internalNoteSaved.value = true;
+    } catch (e) {
+        useErrors().setErrors(e);
+    } finally {
+        savingInternalNote.value = false;
+    }
+};
 
 const reload = async () => {
     await fetchOrder(orderId);
@@ -130,7 +155,7 @@ watch(() => route.query.expedicia, (value) => { if (value && isLoaded.value) ite
         <template #main>
 
             <h1 class="page-heading">{{ isLoaded ? heading : 'Objednávka' }}
-                <buttonLink :item="buttonHeader" class="text-sm" />
+                <buttonLink v-if="getOrder.permissions?.update?.allowed" :item="buttonHeader" class="text-sm" />
             </h1>
 
 
@@ -193,6 +218,22 @@ watch(() => route.query.expedicia, (value) => { if (value && isLoaded.value) ite
                         @prepare="dialogItems = $event" @edited="onItemsEdited" />
                 </div>
 
+                <div v-if="getOrder.permissions?.update?.allowed" class="mt-4 rounded-lg border border-gray-200 bg-white p-5 shadow-xs">
+                    <label for="order-internal-note" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-500">
+                        Interná poznámka <span class="font-normal normal-case text-gray-400">(vidí ju iba personál)</span>
+                    </label>
+                    <textarea id="order-internal-note" v-model="internalNoteDraft" rows="2" maxlength="5000"
+                        placeholder="Poznámka pre kolegov alebo expedíciu…"
+                        class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500" />
+                    <div class="mt-2 flex items-center gap-3">
+                        <button type="button" :disabled="savingInternalNote" @click="saveInternalNote"
+                            class="rounded-md bg-gray-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-gray-900 disabled:opacity-50">
+                            {{ savingInternalNote ? 'Ukladám…' : 'Uložiť internú poznámku' }}
+                        </button>
+                        <span v-if="internalNoteSaved" class="text-xs font-semibold text-green-700">Uložené</span>
+                    </div>
+                </div>
+
                 <!-- Čo sa s objednávkou stalo a čo o tom vie zákazník -->
                 <OrderHistory v-if="getOrder.permissions?.update?.allowed" ref="history" :order-id="orderId" />
 
@@ -205,7 +246,7 @@ watch(() => route.query.expedicia, (value) => { if (value && isLoaded.value) ite
                                 {{ getOrder.attachments.length }}
                             </span>
                         </span>
-                        <div>
+                        <div v-if="getOrder.permissions?.update?.allowed">
                             <input ref="attachmentInput" type="file" multiple class="hidden" @change="onUploadAttachments" />
                             <button
                                 @click="attachmentInput?.click()"
@@ -229,7 +270,7 @@ watch(() => route.query.expedicia, (value) => { if (value && isLoaded.value) ite
                             <span class="flex shrink-0 items-center gap-3">
                                 <span class="text-xs text-gray-500">{{ formatFileSize(file.size) }}</span>
                                 <span class="text-xs text-gray-500">{{ file.created_at }}</span>
-                                <button type="button" @click="onDeleteAttachment(file)"
+                                <button v-if="getOrder.permissions?.update?.allowed" type="button" @click="onDeleteAttachment(file)"
                                     class="text-xs font-semibold text-red-500 hover:text-red-700">
                                     Zmazať
                                 </button>

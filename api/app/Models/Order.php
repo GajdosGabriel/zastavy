@@ -379,9 +379,59 @@ class Order extends Model
         return round(max(0, $this->priceSum() - (float) $this->discount_amount + $this->adjustmentAmount()) + (float) $this->shipping_price + (float) $this->payment_fee, 2);
     }
 
-    public function priceSum()
+    public function priceSum(): float
     {
-        return round($this->orderProducts->sum('total'), 2);
+        return round($this->orderProducts->sum(function ($item) {
+            $storno = (int) ($item->storno ?? 0);
+            if ($storno > 0) {
+                return round(max(0, (int) $item->quantity - $storno) * (float) $item->price, 2);
+            }
+
+            return (float) $item->total;
+        }), 2);
+    }
+
+    /**
+     * Rozpis základu DPH, DPH a celkovej sumy z aktívnych položiek (po odrátaní storna),
+     * zľavy/úpravy ceny, dopravy a poplatku za platbu.
+     *
+     * @return array{net: float, vat: float, gross: float}
+     */
+    public function vatBreakdown(): array
+    {
+        $items = $this->orderProducts;
+        $grossItemsTotal = $this->priceSum();
+        $discount = (float) ($this->discount_amount ?? 0);
+        $adjustment = $this->adjustmentAmount();
+        $factor = $grossItemsTotal > 0
+            ? max(0.0, ($grossItemsTotal - $discount + $adjustment) / $grossItemsTotal)
+            : 0.0;
+
+        $net = 0.0;
+        foreach ($items as $item) {
+            $activeQty = max(0, (int) $item->quantity - (int) ($item->storno ?? 0));
+            if ($activeQty === 0) {
+                continue;
+            }
+            $lineGross = (int) ($item->storno ?? 0) > 0
+                ? round($activeQty * (float) $item->price, 2)
+                : (float) $item->total;
+            $adjustedGross = $lineGross * $factor;
+            $rate = (float) ($item->product_details->vat ?? $item->product?->vat ?? 23);
+            $net += $adjustedGross / (1 + ($rate / 100));
+        }
+
+        $extrasGross = (float) ($this->shipping_price ?? 0) + (float) ($this->payment_fee ?? 0);
+        $net += $extrasGross / 1.23;
+
+        $gross = $this->grandTotal();
+        $net = round($net, 2);
+
+        return [
+            'net' => $net,
+            'vat' => round($gross - $net, 2),
+            'gross' => $gross,
+        ];
     }
 
     public function getProductOrderSumAttribute()
@@ -395,7 +445,9 @@ class Order extends Model
             return true;
         }
 
-        return $this->productStornoSum() == $this->orderProducts->sum('quantity');
+        $ordered = (int) $this->orderProducts->sum('quantity');
+
+        return $ordered > 0 && (int) $this->productStornoSum() === $ordered;
     }
 
     public function productStornoSum()

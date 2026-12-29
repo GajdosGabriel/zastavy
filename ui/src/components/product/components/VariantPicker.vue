@@ -1,22 +1,18 @@
 <script setup>
-import { computed, reactive, watch } from "vue";
-import { formatDecimal } from "../../../models/functions";
+import { computed, reactive, ref, watch } from "vue";
 
 const props = defineProps({
     variants: { type: Array, default: () => [] },
     modelValue: { type: Object, default: null },
+    madeToOrder: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(["update:modelValue"]);
 
 const sellable = computed(() => props.variants.filter((v) => v.published));
 
-const idsOf = (variant) => (variant.attribute_values ?? []).map((v) => v.id).sort();
+const idsOf = (variant) => (variant.attribute_values ?? []).map((v) => v.id).sort((a, b) => a - b);
 
-/**
- * Vlastnosti odvodíme z variantov, nie z taxonómie — na karte majú byť len
- * tie hodnoty, ktoré sa naozaj dajú kúpiť.
- */
 const attributes = computed(() => {
     const map = new Map();
 
@@ -36,31 +32,34 @@ const attributes = computed(() => {
 });
 
 const selected = reactive({});
+const selectedVariantId = ref(null);
 
 const adopt = (variant) => {
     Object.keys(selected).forEach((key) => delete selected[key]);
     (variant?.attribute_values ?? []).forEach((value) => {
         selected[value.attribute_id] = value.id;
     });
+    selectedVariantId.value = variant?.id ?? null;
 };
 
 const selectedVariant = computed(() => {
-    const chosen = Object.values(selected).filter(Boolean).sort();
-
     if (!attributes.value.length) {
-        return sellable.value[0] ?? null;
+        return sellable.value.find((v) => v.id === selectedVariantId.value) ?? sellable.value[0] ?? null;
     }
+
+    const chosen = Object.values(selected).filter(Boolean).sort((a, b) => a - b);
 
     return sellable.value.find(
         (variant) => JSON.stringify(idsOf(variant)) === JSON.stringify(chosen)
     ) ?? null;
 });
 
-/**
- * Hodnota je dostupná, ak existuje variant, ktorý ju obsahuje a zároveň
- * sedí so zvyškom výberu — inak by sa dala naklikať neexistujúca kombinácia.
- */
-const isAvailable = (attributeId, valueId) =>
+/** Existuje aspoň jeden publikovaný variant s touto hodnotou (žiadny deadlock). */
+const hasAnyVariant = (valueId) =>
+    sellable.value.some((variant) => idsOf(variant).includes(valueId));
+
+/** Hodnota pasuje priamo so všetkými ostatnými aktuálne zvolenými atribútmi. */
+const isCompatible = (attributeId, valueId) =>
     sellable.value.some((variant) => {
         const ids = idsOf(variant);
         if (!ids.includes(valueId)) return false;
@@ -73,11 +72,18 @@ const isAvailable = (attributeId, valueId) =>
 const onPick = (attributeId, valueId) => {
     selected[attributeId] = valueId;
 
-    if (selectedVariant.value) return;
+    if (selectedVariant.value) {
+        selectedVariantId.value = selectedVariant.value.id;
+        return;
+    }
 
-    // Výber sa rozišiel s ponukou — prevezmeme prvý variant s touto hodnotou.
+    // Neexistujúca kombinácia: prepneme na prvý dostupný variant s touto hodnotou.
     const fallback = sellable.value.find((variant) => idsOf(variant).includes(valueId));
     if (fallback) adopt(fallback);
+};
+
+const onPickDirect = (variant) => {
+    adopt(variant);
 };
 
 watch(selectedVariant, (variant) => emit("update:modelValue", variant), { immediate: true });
@@ -110,11 +116,14 @@ const labelFor = (attributeId) => {
             <div class="flex flex-wrap gap-2">
                 <button v-for="value in attribute.values" :key="value.id" type="button"
                     @click="onPick(attribute.id, value.id)"
-                    :disabled="!isAvailable(attribute.id, value.id)"
+                    :disabled="!hasAnyVariant(value.id)"
+                    :title="!isCompatible(attribute.id, value.id) ? 'Prepne aj ostatné parametre na dostupnú kombináciu' : ''"
                     class="rounded-md border px-3 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-50 disabled:text-gray-300 disabled:line-through"
                     :class="selected[attribute.id] === value.id
                         ? 'border-blue-600 bg-blue-50 text-blue-700 ring-1 ring-blue-300'
-                        : 'border-gray-300 bg-white text-gray-700 hover:border-blue-400'">
+                        : isCompatible(attribute.id, value.id)
+                            ? 'border-gray-300 bg-white text-gray-700 hover:border-blue-400'
+                            : 'border-dashed border-gray-300 bg-gray-50 text-gray-600 hover:border-blue-400'">
                     {{ value.value }}
                 </button>
             </div>
@@ -122,13 +131,43 @@ const labelFor = (attributeId) => {
 
         <p v-if="selectedVariant" class="text-xs text-gray-500">
             Kód: <span class="font-mono">{{ selectedVariant.code }}</span>
-            <span v-if="!selectedVariant.is_in_stock" class="ml-2 font-semibold text-red-600">
+            <span v-if="madeToOrder" class="ml-2 font-semibold text-amber-700">
+                — na zákazku, termín výroby potvrdíme
+            </span>
+            <span v-else-if="!selectedVariant.is_in_stock" class="ml-2 font-semibold text-red-600">
                 — na objednávku, termín dodania potvrdíme
             </span>
         </p>
     </div>
 
-    <!-- Produkt bez rozlíšenia: jediná skladová položka, nie je čo vyberať -->
+    <!-- Viac publikovaných variantov bez atribútov (líšia sa názvom alebo kódom) -->
+    <div v-else-if="sellable.length > 1" class="space-y-3">
+        <p class="text-sm font-semibold text-gray-700">Prevedenie</p>
+        <div class="flex flex-wrap gap-2">
+            <button v-for="variant in sellable" :key="variant.id" type="button"
+                @click="onPickDirect(variant)"
+                class="rounded-md border px-3 py-2 text-sm font-medium transition"
+                :class="selectedVariant?.id === variant.id
+                    ? 'border-blue-600 bg-blue-50 text-blue-700 ring-1 ring-blue-300'
+                    : 'border-gray-300 bg-white text-gray-700 hover:border-blue-400'">
+                {{ variant.name || variant.code }}
+            </button>
+        </div>
+        <p v-if="selectedVariant" class="text-xs text-gray-500">
+            Kód: <span class="font-mono">{{ selectedVariant.code }}</span>
+            <span v-if="madeToOrder" class="ml-2 font-semibold text-amber-700">
+                — na zákazku, termín výroby potvrdíme
+            </span>
+            <span v-else-if="!selectedVariant.is_in_stock" class="ml-2 font-semibold text-red-600">
+                — na objednávku, termín dodania potvrdíme
+            </span>
+        </p>
+    </div>
+
+    <!-- Produkt bez rozlíšenia: jediná skladová položka -->
+    <p v-else-if="selectedVariant && madeToOrder" class="text-sm font-semibold text-amber-700">
+        Na zákazku — termín výroby potvrdíme
+    </p>
     <p v-else-if="selectedVariant && !selectedVariant.is_in_stock" class="text-sm font-semibold text-red-600">
         Na objednávku — termín dodania potvrdíme
     </p>

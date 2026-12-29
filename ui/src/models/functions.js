@@ -13,6 +13,7 @@ export const formatDecimal = (number = null) => {
 
 // Cena na zobrazenie: slovenská desatinná čiarka (23,00). Na hodnoty vo formulároch ostáva formatDecimal.
 const priceFormatter = new Intl.NumberFormat('sk-SK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** @param {number | string | null | undefined} [number] */
 export const formatPrice = (number = null) => priceFormatter.format(Number(number ?? 0));
 
 // Zľava v % podľa akciovej ceny variantu — tá sa reálne účtuje, preto z nej a nie zo stĺpca `discount`.

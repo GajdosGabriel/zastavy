@@ -32,7 +32,16 @@ class OrderController extends Controller
 
         $orders = app(OrderStatisticsService::class)
             ->queryFor(request()->user(), $orderFilters)
-            ->with(['customer', 'shippings.stocks', 'shippings.notices', 'orderProducts.product', 'stocks', 'mark'])
+            ->with([
+                'customer',
+                'shippings.stocks',
+                'shippings.notices',
+                'orderProducts.product.images',
+                'orderProducts.variant.image',
+                'orderProducts.stocks',
+                'stocks',
+                'mark',
+            ])
             ->orderBy('created_at', 'desc')
             ->paginate();
 
@@ -57,7 +66,19 @@ class OrderController extends Controller
     {
         Gate::authorize('view', $order);
 
-        return response(new OrderResource($order->load(['customer.users', 'user', 'shippingMethod', 'paymentMethod', 'attachments'])));
+        return response(new OrderResource($order->load([
+            'customer.users',
+            'user',
+            'shippingMethod',
+            'paymentMethod',
+            'attachments',
+            'shippings.stocks',
+            'shippings.notices',
+            'orderProducts.product.images',
+            'orderProducts.variant.image',
+            'orderProducts.stocks',
+            'stocks',
+        ])));
     }
 
     public function update(Order $order, OrderRequest $request)
@@ -105,7 +126,10 @@ class OrderController extends Controller
 
         DB::transaction(function () use ($order, $request) {
             $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
-            $changes = $request->safe()->only(['shipping_method_id', 'payment_method_id', 'status', 'isOpened', 'note', 'wants_coupon', 'price_adjustment']);
+            $changes = $request->safe()->only(['shipping_method_id', 'payment_method_id', 'status', 'isOpened', 'note', 'customer_order_number', 'internal_note', 'wants_coupon', 'price_adjustment']);
+            if (array_key_exists('customer_order_number', $changes)) {
+                $changes['customer_order_number'] = trim((string) ($changes['customer_order_number'] ?? '')) ?: null;
+            }
             if (array_key_exists('shipping_method_id', $changes)) {
                 $method = ShippingMethod::where('active', true)->findOrFail($changes['shipping_method_id']);
                 $changes['shipping_price'] = $method->resolvePrice($order->priceSum());

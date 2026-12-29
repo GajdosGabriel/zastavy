@@ -8,6 +8,7 @@ const axiosInstance = axios.create({
     withCredentials: true, // prihlasovací token je v httpOnly cookie
     headers: {
         'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
     },
 });
 

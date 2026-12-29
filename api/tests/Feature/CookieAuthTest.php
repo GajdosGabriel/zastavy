@@ -32,4 +32,20 @@ class CookieAuthTest extends TestCase
     {
         $this->postJson('/api/logout')->assertUnauthorized()->assertJsonMissingPath('trace');
     }
+
+    public function test_cross_origin_post_with_auth_cookie_is_rejected(): void
+    {
+        $user = User::factory()->create(['password' => bcrypt('tajne-heslo-1')]);
+
+        $response = $this->postJson('/api/login', ['email' => $user->email, 'password' => 'tajne-heslo-1']);
+        $cookie = collect($response->headers->getCookies())->firstWhere(fn ($c) => $c->getName() === 'auth_token');
+        $this->assertNotNull($cookie);
+
+        $this->app['auth']->forgetGuards();
+
+        $this->call('POST', '/api/logout', [], ['auth_token' => $cookie->getValue()], [], [
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_ORIGIN' => 'https://evil.example',
+        ])->assertUnauthorized();
+    }
 }

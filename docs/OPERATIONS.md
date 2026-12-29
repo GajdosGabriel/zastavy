@@ -20,7 +20,7 @@ Pre produkciu použite `QUEUE_CONNECTION=database` (alebo pripravené Redis/SQS 
 
 ```ini
 [program:zastavy-queue]
-command=/usr/bin/php /srv/zastavy/current/api/artisan queue:work database --queue=default --sleep=3 --tries=3 --timeout=60 --max-time=3600
+command=/usr/bin/php /srv/zastavy/current/api/artisan queue:work database --queue=default --sleep=3 --tries=3 --timeout=240 --max-time=3600
 directory=/srv/zastavy/current/api
 user=www-data
 autostart=true
@@ -32,7 +32,7 @@ redirect_stderr=true
 stdout_logfile=/var/log/zastavy-queue.log
 ```
 
-`--timeout=60` je kratší ako predvolený `DB_QUEUE_RETRY_AFTER=90`. Pri zmene timeoutov zachovajte tento vzťah, inak môže byť tá istá úloha spracovaná súbežne. Rotáciu logu nastavte na serveri. Používaný queue názov musí zodpovedať `DB_QUEUE`; ak ho zmeníte, upravte aj `--queue` workera.
+`--timeout=240` je kratší ako predvolený `DB_QUEUE_RETRY_AFTER=300` (vyžaduje ho `ProcessEmailOrder::$timeout = 240` pri AI spracovaní príloh). Pri zmene timeoutov zachovajte tento vzťah, inak môže byť tá istá úloha spracovaná súbežne. Rotáciu logu nastavte na serveri. Používaný queue názov musí zodpovedať `DB_QUEUE`; ak ho zmeníte, upravte aj `--queue` workera.
 
 Zlyhané úlohy:
 

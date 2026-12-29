@@ -65,8 +65,19 @@ class SalesQuoteController extends Controller
         ];
     }
 
+    /** Súkromná osoba nemá firmu: ako názov fakturačného subjektu slúži jej meno. */
+    private function normalizePrivateCustomer(Request $request): void
+    {
+        $customer = $request->input('customer');
+        if (is_array($customer) && trim((string) ($customer['company'] ?? '')) === '' && trim((string) ($customer['name'] ?? '')) !== '') {
+            $customer['company'] = $customer['name'];
+            $request->merge(['customer' => $customer]);
+        }
+    }
+
     public function store(Request $request)
     {
+        $this->normalizePrivateCustomer($request);
         $data = $request->validate($this->customerRules(true) + ['brief' => 'required|string|max:10000',
             'items' => 'nullable|array|max:100', 'items.*.variant_id' => 'required|integer', 'items.*.quantity' => 'required|integer|min:1|max:100000',
             'attachments' => 'nullable|array|max:5', 'attachments.*' => OrderRequest::attachmentRules()]);
@@ -222,6 +233,7 @@ class SalesQuoteController extends Controller
     public function offer(Request $request, SalesQuote $quote)
     {
         SalesAccess::staff($request);
+        $this->normalizePrivateCustomer($request);
         $data = $request->validate(['version' => 'required|integer|min:0', 'notify' => 'sometimes|boolean'] + $this->headerRules(true) + QuotePricing::rules(true));
 
         return DB::transaction(function () use ($quote, $data, $request) {
@@ -302,7 +314,7 @@ class SalesQuoteController extends Controller
             SalesAccess::token($request, $quote);
             abort_if($quote->version != $data['version'], 409, 'Ponuka má novšiu verziu.');
             if ($quote->order_id) {
-                return ['order_uuid' => $quote->order->uuid];
+                return ['order_uuid' => $quote->order->uuid, 'delivery_token' => $quote->order->delivery_token];
             }
             $version = $quote->sentVersions()->firstOrFail();
             abort_unless($quote->status === 'offered' && $version->valid_until?->endOfDay()->isFuture(), 409, 'Ponuka už nie je platná.');
@@ -315,14 +327,14 @@ class SalesQuoteController extends Controller
             $customers = app(CustomerService::class);
             $known = $quote->customer_id ? Customer::find($quote->customer_id) : null;
             [$customer, $contact] = $known ? [$known, $customers->storeUser($known, $quote->customer)] : $customers->handleCheckout($quote->customer);
-            $actor = User::find($quote->user_id);
+            $actor = User::find($quote->created_by ?? $quote->user_id);
             $notes = collect($items)->filter(fn ($i) => ! empty($i['description']))->map(fn ($i) => $i['snapshot']['name'].': '.$i['description']);
             $order = Order::create(['customer_id' => $customer->id, 'user_id' => $actor?->isActive() ? $actor->id : $contact?->id,
+                'serial_number' => app(OrderNumberService::class)->next(now()->format('Y-m')),
                 'billing_snapshot' => $quote->customer, 'name' => $quote->customer['name'], 'email' => $quote->customer['email'], 'phone' => $quote->customer['phone'] ?? null,
                 'shipping_method_id' => $version->shipping['id'], 'shipping_method_name' => $version->shipping['name'], 'shipping_price' => $version->shipping['price'],
                 'price_adjustment' => $version->discount_percent > 0 ? ['direction' => 'discount', 'type' => 'percent', 'value' => $version->discount_percent, 'label' => 'Zľava z cenovej ponuky'] : null,
                 'note' => trim('Cenová ponuka '.($quote->number ?? $quote->id).', verzia '.$quote->version."\n".$notes->implode("\n")."\n".($version->terms ?? ''))]);
-            $order->update(['serial_number' => app(OrderNumberService::class)->next(now()->format('Y-m'))]);
             foreach ($items as $item) {
                 $order->orderProducts()->create(['product_id' => $item['product_id'], 'product_variant_id' => $item['variant_id'], 'is_custom' => ! empty($item['is_custom']),
                     'product_snapshot' => $item['snapshot'], 'variant_label' => $item['snapshot']['variant_name'], 'quantity' => $item['quantity'], 'price' => $item['price'],
@@ -336,7 +348,7 @@ class SalesQuoteController extends Controller
             Notification::send(User::role('super-admin')->get(), (new OrderCreated($order))->afterCommit());
             StaffAlerts::orderCreated($order);
 
-            return ['order_uuid' => $order->uuid];
+            return ['order_uuid' => $order->uuid, 'delivery_token' => $order->delivery_token];
         }, 3);
     }
 

@@ -21,6 +21,7 @@ class SanctumController extends Controller
         $request->validate([
             'email' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string', 'max:255'],
+            'remember' => ['sometimes', 'boolean'],
         ]);
 
         // Ten istý e-mail môže mať viac kontaktných záznamov (tá istá osoba
@@ -69,10 +70,12 @@ class SanctumController extends Controller
 
         $token = $user->createToken('API Token')->plainTextToken;
 
+        $minutes = $request->boolean('remember', true) ? 60 * 24 * 30 : 0;
+
         // Token odchádza iba v httpOnly cookie; v tele odpovede ho klient nedostane.
         return response()->json(['message' => 'Logged in'])
             ->withCookie(cookie(
-                AuthTokenFromCookie::COOKIE, $token, 60 * 24 * 30, '/',
+                AuthTokenFromCookie::COOKIE, $token, $minutes, '/',
                 config('session.domain'), $request->isSecure(), true, false,
                 config('session.same_site', 'lax'),
             ));

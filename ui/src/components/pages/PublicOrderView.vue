@@ -70,6 +70,9 @@ const showDeliveryCompany = computed(() => {
                                     <p v-if="order.serial_number" class="mt-1 text-sm text-gray-500">
                                         Číslo objednávky: <span class="font-medium text-gray-700">{{ order.serial_number }}</span>
                                     </p>
+                                    <p v-if="order.customer_order_number" class="mt-0.5 text-sm text-gray-500">
+                                        Vaše číslo objednávky: <span class="font-medium text-gray-700">{{ order.customer_order_number }}</span>
+                                    </p>
                                 </div>
                                 <span class="text-sm text-gray-500">
                                     {{ new Date(order.created_at).toLocaleDateString('sk-SK') }}
@@ -153,7 +156,9 @@ const showDeliveryCompany = computed(() => {
                             <div v-if="order.payment_fee > 0" class="flex justify-between text-gray-600"><dt>{{ order.payment_method?.name ?? 'Poplatok za platbu' }}</dt><dd>{{ formatPrice(order.payment_fee) }} €</dd></div>
                             <div v-if="order.adjustment_amount" class="flex justify-between text-gray-600"><dt>{{ order.price_adjustment?.label || (order.adjustment_amount < 0 ? 'Zľava' : 'Prirážka') }}</dt><dd>{{ formatPrice(order.adjustment_amount) }} €</dd></div>
                             <div v-if="order.discount_amount > 0" class="flex justify-between text-green-700"><dt>Zľava</dt><dd>−{{ formatPrice(order.discount_amount) }} €</dd></div>
-                            <div class="flex justify-between pt-1 text-base font-semibold text-gray-900"><dt>Celková suma</dt><dd>{{ formatPrice(order.grand_total) }} €</dd></div>
+                            <div v-if="order.vat_breakdown" class="flex justify-between text-xs text-gray-600"><dt>Spolu bez DPH</dt><dd>{{ formatPrice(order.vat_breakdown.net) }} €</dd></div>
+                            <div v-if="order.vat_breakdown" class="flex justify-between text-xs text-gray-600"><dt>DPH</dt><dd>{{ formatPrice(order.vat_breakdown.vat) }} €</dd></div>
+                            <div class="flex justify-between pt-1 text-base font-semibold text-gray-900"><dt>Celková suma s DPH</dt><dd>{{ formatPrice(order.grand_total) }} €</dd></div>
                         </dl>
 
                         <div class="hidden overflow-x-auto sm:block">
@@ -196,8 +201,16 @@ const showDeliveryCompany = computed(() => {
                                         <td colspan="3" class="px-6 py-2 text-right text-sm text-green-600">Zľava</td>
                                         <td class="px-6 py-2 text-right text-sm font-semibold text-green-600">−{{ formatPrice(order.discount_amount) }} €</td>
                                     </tr>
+                                    <tr v-if="order.vat_breakdown">
+                                        <td colspan="3" class="px-6 py-1 text-right text-xs text-gray-600">Spolu bez DPH</td>
+                                        <td class="px-6 py-1 text-right text-xs text-gray-700">{{ formatPrice(order.vat_breakdown.net) }} €</td>
+                                    </tr>
+                                    <tr v-if="order.vat_breakdown">
+                                        <td colspan="3" class="px-6 py-1 text-right text-xs text-gray-600">DPH</td>
+                                        <td class="px-6 py-1 text-right text-xs text-gray-700">{{ formatPrice(order.vat_breakdown.vat) }} €</td>
+                                    </tr>
                                     <tr>
-                                        <td colspan="3" class="px-6 py-3 text-right text-base font-semibold text-gray-900">Celková suma</td>
+                                        <td colspan="3" class="px-6 py-3 text-right text-base font-semibold text-gray-900">Celková suma s DPH</td>
                                         <td class="px-6 py-3 text-right text-base font-semibold text-gray-900">{{ formatPrice(order.grand_total) }} €</td>
                                     </tr>
                                 </tfoot>

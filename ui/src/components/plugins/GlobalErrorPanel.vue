@@ -15,6 +15,10 @@ watch(
         }
 
         await nextTick();
+        // Ak je už označené konkrétne chybné pole formulára, nescrollujeme ho preč.
+        if (document.querySelector('main [aria-invalid="true"]')) {
+            return;
+        }
         errorPanelRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 );

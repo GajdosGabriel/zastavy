@@ -92,6 +92,7 @@ class CustomerDuplicateService
             'key' => 'ico:'.$ico,
             'reason' => __('customer_review.duplicates.reason_ico', ['ico' => $ico]),
             'customers' => Customer::query()
+                ->with('primaryUser')
                 ->withCount('orders')
                 ->whereRaw('LPAD(REGEXP_REPLACE(ico, "[^0-9]", ""), 8, "0") = ?', [$ico])
                 ->orderBy('id')
@@ -169,6 +170,8 @@ class CustomerDuplicateService
 
             $orders = Order::query()->whereIn('customer_id', $ids)->update(['customer_id' => $keep->getKey()]);
             $users = User::query()->whereIn('customer_id', $ids)->update(['customer_id' => $keep->getKey()]);
+            \App\Models\SalesQuote::query()->whereIn('customer_id', $ids)->update(['customer_id' => $keep->getKey()]);
+            \App\Models\CustomerAddress::query()->whereIn('customer_id', $ids)->update(['customer_id' => $keep->getKey()]);
 
             // Poznámka na archivovanom zázname je jediná stopa, podľa ktorej
             // sa dá zlúčenie spätne prečítať priamo v tabuľke.

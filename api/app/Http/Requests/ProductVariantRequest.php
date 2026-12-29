@@ -40,6 +40,7 @@ class ProductVariantRequest extends FormRequest
             ],
             'price'      => 'required|numeric|min:0',
             'sale_price' => 'nullable|numeric|min:0|lte:price',
+            'lowest_price_30d' => 'sometimes|nullable|numeric|min:0',
             'discount'   => 'nullable|numeric|min:0|max:100',
             'quantity'   => 'nullable|integer|min:' . $minQuantity,
             'weight'     => 'nullable|numeric|min:0',

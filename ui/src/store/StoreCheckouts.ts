@@ -65,6 +65,11 @@ const toPositiveNumber = (value: any, fallback = 0): number => {
     return Number.isFinite(number) && number > 0 ? number : fallback;
 };
 
+const toPositiveInt = (value: any, fallback = 1): number => {
+    const number = Math.round(Number(value));
+    return Number.isFinite(number) && number >= 1 ? number : fallback;
+};
+
 /**
  * Kľúč položky košíka je variant, nie produkt — dva rozmery tej istej vlajky
  * sú dve samostatné položky. Staršie košíky v localStorage variant nemajú,
@@ -130,6 +135,7 @@ export const useCheckouts = defineStore("checkouts", () => {
     const carts = ref<any[]>([]);
     let submitting = false;
     const note = ref("");
+    const customerOrderNumber = ref("");
     // Košík naplnený z objednávky z e-mailu — server pôvodný mail pripojí k objednávke.
     const emailOrderDraftId = ref<number | null>(null);
     const priceAdjustment = ref<any>(null);
@@ -162,12 +168,18 @@ export const useCheckouts = defineStore("checkouts", () => {
         ),
     }));
 
+    const isCurrentUserStaff = (): boolean =>
+        Boolean(useUsers().getUser?.roles?.some((role: string) => STAFF_ROLES.includes(role)));
+
     const setlocalStorage = (): void => {
-        localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(carts.value));
+        const items = isCurrentUserStaff()
+            ? carts.value.filter((item) => !item.is_custom)
+            : carts.value;
+        localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
     };
 
     const setlocalStorageCustomer = (): void => {
-        if (useUsers().getUser?.roles?.some((role: string) => STAFF_ROLES.includes(role))) {
+        if (isCurrentUserStaff()) {
             return;
         }
         localStorage.setItem(
@@ -199,10 +211,8 @@ export const useCheckouts = defineStore("checkouts", () => {
             return;
         }
 
-        existingItem.input_order = Math.max(
-            toPositiveNumber(value, existingItem.min_order),
-            toPositiveNumber(existingItem.min_order, 1)
-        );
+        const minOrder = toPositiveInt(existingItem.min_order, 1);
+        existingItem.input_order = Math.max(toPositiveInt(value, minOrder), minOrder);
     };
 
     const getlocalStorage = (): void => {
@@ -221,6 +231,9 @@ export const useCheckouts = defineStore("checkouts", () => {
     };
 
     const setlocalStorageDelivery = (): void => {
+        if (isCurrentUserStaff()) {
+            return;
+        }
         localStorage.setItem(DELIVERY_STORAGE_KEY, JSON.stringify({
             enabled: deliverToOtherAddress.value,
             address: delivery.value,
@@ -321,9 +334,10 @@ export const useCheckouts = defineStore("checkouts", () => {
                 input_order: item.input_order,
             })),
             note: note.value || null,
+            customer_order_number: customerOrderNumber.value.trim() || null,
             shipping_method_id: options.selectedShippingId,
             payment_method_id: options.selectedPaymentId,
-            coupon_code: options.getCouponCode || null,
+            coupon_code: options.getCouponData?.code || null,
             wants_coupon: options.getWantsCoupon,
         };
 
@@ -365,6 +379,7 @@ export const useCheckouts = defineStore("checkouts", () => {
             priceAdjustment.value = null;
             attachments.value = [];
             note.value = "";
+            customerOrderNumber.value = "";
             emailOrderDraftId.value = null;
             resetDelivery();
             useCustomer().resetCustomer();
@@ -384,7 +399,10 @@ export const useCheckouts = defineStore("checkouts", () => {
     };
 
     // Side-effecty pôvodne v module-level `watch(state, ...)` – teraz vnútri setup-store.
-    watch(priceAdjustment, value => localStorage.setItem("cart-price-adjustment", JSON.stringify(value)), { deep: true });
+    watch(priceAdjustment, value => {
+        if (isCurrentUserStaff()) return;
+        localStorage.setItem("cart-price-adjustment", JSON.stringify(value));
+    }, { deep: true });
     watch(carts, () => setlocalStorage(), { deep: true });
     watch(
         () => useCustomer().getCustomer,
@@ -397,6 +415,7 @@ export const useCheckouts = defineStore("checkouts", () => {
         carts,
         priceAdjustment,
         note,
+        customerOrderNumber,
         emailOrderDraftId,
         attachments,
         customerDraft,

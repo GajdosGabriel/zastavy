@@ -252,6 +252,9 @@ watch(() => [props.order?.id, canLookup.value], ([id]) => {
             </div>
             </div>
 
+            <div v-if="order.customer_order_number" class="mt-3 rounded-sm border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
+                <span class="font-semibold">Číslo obj. odberateľa: </span>{{ order.customer_order_number }}
+            </div>
             <div v-if="order.note" class="mt-3 rounded-sm border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
                 <span class="font-semibold">Poznámka: </span>{{ order.note }}
             </div>

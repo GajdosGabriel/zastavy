@@ -29,7 +29,7 @@ const { getFieldErrors } = storeToRefs(useErrors());
 const orderProductsStore = useOrderProducts();
 const { getOrderProducts, getStatement } = storeToRefs(orderProductsStore);
 const { addOrderProduct, saveNewOrderProduct, updateOrderProducts } = orderProductsStore;
-const { fetchProducts } = useProducts();
+const { fetchCatalogVariants } = useProducts();
 const { setErrors } = useErrors();
 
 const router = useRouter();
@@ -51,9 +51,19 @@ const originalPaymentId  = ref(null);
 const showNotifyModal = ref(false);
 const notifyCustomer  = ref(true);
 const isSubmitting    = ref(false);
-const note            = ref('');
-const priceAdjustment = ref(null);
-const wantsCoupon     = ref(false);
+const note                  = ref('');
+const customerOrderNumber   = ref('');
+const priceAdjustment       = ref(null);
+const wantsCoupon           = ref(false);
+const selectedAddressId     = ref(null);
+const initialProductsSnapshot = ref(new Map());
+const serializeProduct = (p) => JSON.stringify({
+    quantity: Number(p.quantity),
+    storno: Number(p.storno ?? 0),
+    price: Number(p.price),
+    name: p.name ?? '',
+    unit_value: p.unit_value ?? '',
+});
 
 // Doručovacia adresa. Vypnutý prepínač znamená „doručiť na sídlo zákazníka" —
 // uloženie vtedy odtlačok adresy z objednávky odstráni.
@@ -65,6 +75,7 @@ const { setOriginalData, markAsSaved } = useUnsavedChanges(() => ({
     shipping_method_id: selectedShippingId.value,
     payment_method_id: selectedPaymentId.value,
     note: note.value,
+    customer_order_number: customerOrderNumber.value,
     wants_coupon: wantsCoupon.value,
     price_adjustment: priceAdjustment.value,
     orderProducts: getOrderProducts.value,
@@ -73,6 +84,7 @@ const { setOriginalData, markAsSaved } = useUnsavedChanges(() => ({
 
 /** Prepíše polia adresou vybranou z adresára zákazníka. */
 const applySavedAddress = (address) => {
+    selectedAddressId.value = address?.id ?? null;
     if (!address) return;
 
     delivery.value = {
@@ -89,14 +101,19 @@ const applySavedAddress = (address) => {
 
 onMounted(async () => {
     await fetchOrder(orderId);
-    fetchProducts();
+    fetchCatalogVariants();
+    initialProductsSnapshot.value = new Map(
+        getOrderProducts.value.filter(p => !p.isNew && p.id).map(p => [p.id, serializeProduct(p)])
+    );
     selectedShippingId.value = getOrder.value?.shipping_method?.id ?? null;
     selectedPaymentId.value  = getOrder.value?.payment_method?.id  ?? null;
     originalShippingId.value = selectedShippingId.value;
     originalPaymentId.value  = selectedPaymentId.value;
     note.value        = getOrder.value?.note ?? '';
+    customerOrderNumber.value = getOrder.value?.customer_order_number ?? '';
     wantsCoupon.value = !!getOrder.value?.wants_coupon;
     priceAdjustment.value = getOrder.value?.price_adjustment ?? null;
+    selectedAddressId.value = getOrder.value?.customer_address_id ?? null;
 
     const orderDelivery = getOrder.value?.delivery;
     deliverToOtherAddress.value = Boolean(orderDelivery?.is_custom);
@@ -175,7 +192,8 @@ const submitUpdate = async (notify) => {
     isSubmitting.value = true;
     try {
         const pendingNew      = getOrderProducts.value.filter(p => p.isNew && (p.product_id || p.is_custom));
-        const existingChanged = getOrderProducts.value.filter(p => !p.isNew);
+        const existingChanged = getOrderProducts.value.filter(p => !p.isNew && initialProductsSnapshot.value.get(p.id) !== serializeProduct(p));
+        const hasProductChanges = pendingNew.length > 0 || existingChanged.length > 0;
 
         await Promise.all([
             ...pendingNew.map(p => saveNewOrderProduct(p)),
@@ -183,16 +201,18 @@ const submitUpdate = async (notify) => {
         ]);
 
         await axiosInstance.put(`/orders/${orderId}`, {
-            shipping_method_id:  selectedShippingId.value,
-            payment_method_id:   selectedPaymentId.value,
-            notify_customer:     notify,
-            note:                note.value || null,
-            wants_coupon:        wantsCoupon.value,
-            price_adjustment: priceAdjustment.value,
-            has_product_changes: true,
+            shipping_method_id:    selectedShippingId.value,
+            payment_method_id:     selectedPaymentId.value,
+            notify_customer:       notify,
+            note:                  note.value || null,
+            customer_order_number: customerOrderNumber.value.trim() || null,
+            wants_coupon:          wantsCoupon.value,
+            price_adjustment:      priceAdjustment.value,
+            has_product_changes:   hasProductChanges,
+            customer_address_id:   deliverToOtherAddress.value ? selectedAddressId.value : null,
             // Prázdny `delivery` server prečíta ako „doručiť na sídlo" a odtlačok
             // adresy z objednávky odstráni — presne to znamená vypnutý prepínač.
-            delivery:            deliverToOtherAddress.value ? delivery.value : null,
+            delivery:              deliverToOtherAddress.value ? delivery.value : null,
         });
         originalShippingId.value = selectedShippingId.value;
         originalPaymentId.value  = selectedPaymentId.value;
@@ -271,15 +291,27 @@ const buttonBack   = { name: 'Späť',   spinner: true, link: ordersStore.listRo
                     </label>
                 </div>
 
-                <!-- Poznámka k objednávke -->
-                <div class="mb-4 bg-white p-4 border-2 border-gray-300 rounded-ms shadow-sm">
-                    <label class="mb-1.5 block text-sm font-semibold text-gray-700">Poznámka k objednávke</label>
-                    <input
-                        v-model="note"
-                        type="text"
-                        class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500"
-                        placeholder="Poznámka"
-                    />
+                <!-- Číslo objednávky odberateľa a poznámka -->
+                <div class="mb-4 grid gap-4 md:grid-cols-2 bg-white p-4 border-2 border-gray-300 rounded-ms shadow-sm">
+                    <div>
+                        <label class="mb-1.5 block text-sm font-semibold text-gray-700">Číslo objednávky odberateľa</label>
+                        <input
+                            v-model="customerOrderNumber"
+                            type="text"
+                            maxlength="100"
+                            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500"
+                            placeholder="Napr. OBJ-2027/15"
+                        />
+                    </div>
+                    <div>
+                        <label class="mb-1.5 block text-sm font-semibold text-gray-700">Poznámka k objednávke</label>
+                        <input
+                            v-model="note"
+                            type="text"
+                            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500"
+                            placeholder="Poznámka"
+                        />
+                    </div>
                 </div>
 
                 <!-- Produkty -->

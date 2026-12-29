@@ -2,15 +2,22 @@
 
 namespace App\Http\Controllers\Api\SuperAdmin;
 
-use App\Models\Coupon;
 use App\Http\Controllers\Controller;
+use App\Models\Coupon;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class CouponController extends Controller
 {
+    private function authorizeSuperAdmin(): void
+    {
+        abort_unless(request()->user()?->hasRole('super-admin'), 403);
+    }
+
     public function index()
     {
+        $this->authorizeSuperAdmin();
+
         return response()->json([
             'data'    => Coupon::latest()->get(),
             'trashed' => Coupon::onlyTrashed()->latest()->get(),
@@ -19,6 +26,8 @@ class CouponController extends Controller
 
     public function store(Request $request)
     {
+        $this->authorizeSuperAdmin();
+
         $data = $request->validate([
             'code'            => 'required|string|max:50|unique:coupons,code',
             'type'            => 'required|in:percent,fixed',
@@ -38,6 +47,8 @@ class CouponController extends Controller
 
     public function update(Request $request, Coupon $coupon)
     {
+        $this->authorizeSuperAdmin();
+
         $data = $request->validate([
             'code'            => 'required|string|max:50|unique:coupons,code,' . $coupon->id,
             'type'            => 'required|in:percent,fixed',
@@ -58,6 +69,8 @@ class CouponController extends Controller
 
     public function destroy(Coupon $coupon)
     {
+        $this->authorizeSuperAdmin();
+
         $coupon->delete();
 
         return response()->json(null, 204);
@@ -65,6 +78,8 @@ class CouponController extends Controller
 
     public function restore(int $id)
     {
+        $this->authorizeSuperAdmin();
+
         $coupon = Coupon::onlyTrashed()->findOrFail($id);
         $coupon->restore();
 

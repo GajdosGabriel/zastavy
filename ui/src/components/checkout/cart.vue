@@ -30,10 +30,20 @@ const discountVaries = computed(() => new Set(discounts.value).size > 1);
 
 const isPriceRange = computed(() => hasChoice.value && priceTo.value > priceFrom.value);
 
+const PLACEHOLDER_THUMB = "/web/images/product-placeholder.svg";
+const onImgError = (event) => {
+    if (event.target && event.target.src !== window.location.origin + PLACEHOLDER_THUMB) {
+        event.target.src = PLACEHOLDER_THUMB;
+    }
+};
+
+const unitText = (qty) => props.item.unit_value || formatUnitName(qty);
+
 const submitCart = () => {
     if (!singleVariant.value) return;
-    addVariantToCart(props.item, singleVariant.value, quantity.value);
-    messages.value.push(quantity.value + " " + formatUnitName(quantity.value));
+    const qty = Math.max(Number(singleVariant.value.min_order) || 1, Math.round(Number(quantity.value) || 1));
+    addVariantToCart(props.item, singleVariant.value, qty);
+    messages.value.push(qty + " " + unitText(qty));
     quantity.value = Number(singleVariant.value.min_order) || 1;
 };
 
@@ -60,10 +70,14 @@ const productRoute = computed(() => ({
     <article class="relative flex h-full flex-col overflow-hidden rounded-md border border-slate-200 bg-white shadow-xs transition hover:border-blue-300 hover:shadow-md">
         <div class="relative flex h-56 items-center justify-center bg-slate-50 p-5">
             <router-link :to="productRoute" class="cursor-pointer" tabindex="-1" aria-hidden="true">
-                <img :src="item.images?.[0]?.path ?? item.thumb" width="400" height="192" loading="lazy" class="max-h-48 w-full object-contain" :alt="item.name" />
+                <img :src="item.images?.[0]?.path || item.thumb || PLACEHOLDER_THUMB" @error="onImgError" width="400" height="192" loading="lazy" class="max-h-48 w-full object-contain" :alt="item.name" />
             </router-link>
             <DiscountBadge :percent="maxDiscount" :up-to="discountVaries" />
-            <span v-if="!item.is_in_stock"
+            <span v-if="item.made_to_order"
+                class="absolute right-3 top-3 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                na zákazku
+            </span>
+            <span v-else-if="!item.is_in_stock"
                 class="absolute right-3 top-3 rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">
                 na objednávku
             </span>
@@ -99,9 +113,7 @@ const productRoute = computed(() => ({
 
             <p v-if="item.description" class="mt-3 flex-1 text-xs leading-5 text-slate-500 md:text-sm">
                 {{ shortDescription }}
-                <router-link :to="productRoute" class="inline-block cursor-pointer py-1">
-                    <span class="font-semibold text-blue-800 hover:underline">viac popisu</span>
-                </router-link>
+                <span class="font-semibold text-blue-800"> viac popisu</span>
             </p>
 
             <!-- Viac variantov = zákazník musí najprv vybrať, ktorý chce -->
@@ -133,7 +145,7 @@ const productRoute = computed(() => ({
             </p>
 
             <p v-if="singleVariant" class="pt-3 text-center text-xs text-slate-500 md:text-sm">
-                {{ quantity }} {{ formatUnitName(quantity) }} =
+                {{ quantity }} {{ unitText(quantity) }} =
                 {{ formatPrice(quantity * Number(singleVariant.active_price ?? singleVariant.price)) }} € s DPH
             </p>
 

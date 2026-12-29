@@ -16,7 +16,7 @@ class PublicOrderController extends Controller
             ->with(['customer', 'orderProducts.product', 'shippingMethod', 'paymentMethod', 'attachments', 'stocks'])
             ->firstOrFail();
 
-        $subtotal = round($order->orderProducts->sum('total'), 2);
+        $subtotal = $order->priceSum();
         $shipping = (float) ($order->shipping_price ?? 0);
         $fee      = (float) ($order->payment_fee ?? 0);
         $discount = (float) ($order->discount_amount ?? 0);
@@ -25,6 +25,7 @@ class PublicOrderController extends Controller
             'data' => [
                 'uuid'          => $order->uuid,
                 'serial_number' => $order->serial_number,
+                'customer_order_number' => $order->customer_order_number,
                 'created_at'    => $order->created_at,
                 'note'          => $order->note,
                 'customer' => $order->billingSnapshot(),
@@ -42,11 +43,13 @@ class PublicOrderController extends Controller
                     'fee'  => $fee,
                 ] : null,
                 'order_products' => $order->orderProducts->map(fn($op) => [
-                    'name'     => $op->product_details->name ?? '—',
-                    'variant'  => $op->variant_name,
-                    'quantity' => $op->quantity,
-                    'price'    => $op->price,
-                    'total'    => $op->total,
+                    'name'       => $op->product_details->name ?? '—',
+                    'variant'    => $op->variant_name,
+                    'unit_value' => $op->product_details->unit_value ?? 'ks',
+                    'quantity'   => $op->quantity,
+                    'storno'     => (int) ($op->storno ?? 0),
+                    'price'      => $op->price,
+                    'total'      => (int) ($op->storno ?? 0) > 0 ? round(max(0, (int) $op->quantity - (int) $op->storno) * (float) $op->price, 2) : $op->total,
                 ]),
                 'attachments' => $order->attachments->map(fn (Attachment $attachment) => [
                     'id'       => $attachment->id,
@@ -61,6 +64,7 @@ class PublicOrderController extends Controller
                 'price_adjustment' => $order->price_adjustment,
                 'adjustment_amount' => $order->adjustmentAmount(),
                 'grand_total' => $order->grandTotal(),
+                'vat_breakdown' => $order->vatBreakdown(),
                 'status' => OrderStatus::fromOrder($order)->toArray(),
                 'payment_instructions' => $order->paymentInstructions(),
             ],

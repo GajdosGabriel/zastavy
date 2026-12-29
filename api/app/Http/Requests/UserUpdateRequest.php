@@ -22,7 +22,15 @@ class UserUpdateRequest extends FormRequest
             'postfix' => ['nullable', 'string', 'max:40'],
             'position' => ['nullable', 'string', 'max:120'],
             'username' => ['nullable', 'string', 'max:100'],
-            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($this->route('user'))],
+            'email' => [
+                'required',
+                'email',
+                'max:255',
+                Rule::when(
+                    ! $this->route('user') || mb_strtolower((string) $this->input('email')) !== mb_strtolower((string) $this->route('user')->email),
+                    [Rule::unique('users', 'email')->ignore($this->route('user'))],
+                ),
+            ],
             'phone' => ['nullable', 'string', 'max:40'],
             'locale' => ['nullable', Rule::in(config('app.supported_locales', []))],
             'note' => ['nullable', 'string', 'max:2000'],

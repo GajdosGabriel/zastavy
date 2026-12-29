@@ -6,6 +6,21 @@
     <priority>1.0</priority>
   </url>
   <url>
+    <loc>https://zastavy-vlajky.sk/dopyt</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://zastavy-vlajky.sk/doprava-a-platba</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://zastavy-vlajky.sk/poradca</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://zastavy-vlajky.sk/kontakt</loc>
     <changefreq>yearly</changefreq>
     <priority>0.5</priority>

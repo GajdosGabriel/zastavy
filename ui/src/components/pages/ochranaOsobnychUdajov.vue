@@ -5,38 +5,8 @@ import BaseLayout from '../layout/BaseLayout.vue';
 <template>
     <BaseLayout>
         <template #main>
-
-            <div class="col-span-12">
-                <div class="max-w-7xl mx-auto border-x border-b border-slate-300 bg-white shadow-xs">
-                    <div class="grid items-center gap-5 px-3 py-4 md:grid-cols-12 md:px-6">
-                        <div class="md:col-span-8">
-                            <img
-                                src="/src/assets/images/header.jpg"
-                                alt="Zástavy-vlajky.sk"
-                                class="h-36 w-full rounded-md object-cover object-center md:h-48"
-                            >
-                        </div>
-                        <aside class="hidden md:col-span-4 md:block">
-                            <div class="ml-auto flex max-w-sm items-center gap-4 rounded-md border border-slate-200 bg-slate-50 px-5 py-4">
-                                <img
-                                    src="/src/assets/images/gabriel.jpg"
-                                    alt="Kontakt"
-                                    class="h-24 w-24 rounded-md object-cover shadow-xs"
-                                >
-                                <div>
-                                    <div class="text-xs font-semibold uppercase text-slate-500">Kontakt</div>
-                                    <strong class="mt-1 block text-lg text-slate-900">Tel.: 0905 320 616</strong>
-                                    <div class="mt-1 text-sm text-slate-600">Zástavy, vlajky a symboly</div>
-                                </div>
-                            </div>
-                        </aside>
-                    </div>
-                </div>
-            </div>
-
             <section class="gdpr-page px-4 pb-10 sm:px-7">
                 <div class="gdpr-shell overflow-hidden rounded-md border border-slate-200 bg-white shadow-xs">
-
                     <div class="bg-blue-900 px-5 py-8 text-white sm:px-8">
                         <p class="text-sm font-semibold uppercase tracking-wide text-blue-100">
                             Zástavy-vlajky.sk
@@ -45,138 +15,108 @@ import BaseLayout from '../layout/BaseLayout.vue';
                             Ochrana osobných údajov
                         </h1>
                         <p class="mt-3 max-w-3xl text-base leading-7 text-blue-50">
-                            Podmienky spracúvania osobných údajov na eshope www.zastavy-vlajky.sk.
-                            Ak ste mojim zákazníkom, odberateľom noviniek alebo návštevníkom webu,
-                            zverujete mi svoje osobné údaje. Zodpovedám za ich ochranu a zabezpečenie.
+                            Informácie o spracúvaní osobných údajov v internetovom obchode zastavy-vlajky.sk
+                            v súlade s Nariadením (EÚ) 2016/679 (GDPR) a zákonom č. 18/2018 Z. z.
                         </p>
                     </div>
 
                     <div class="space-y-8 p-5 text-slate-700 leading-7 sm:p-8">
-
                         <section>
-                            <h2 class="mb-3 text-xl font-semibold text-slate-900">Kto je správca?</h2>
+                            <h2 class="mb-3 text-xl font-semibold text-slate-900">1. Prevádzkovateľ osobných údajov</h2>
                             <p>
-                                Správcom osobných údajov je firma Gajdoš Gabriel – Reprezent, Slatinská 14,
-                                921 07 Bratislava, IČO: 14 287 315 (ďalej len „prevádzkovateľ"), ktorá spracúva
-                                vami poskytnuté osobné údaje v súlade so zákonom č. 122/2013 Z. z. o ochrane
-                                osobných údajov v platnom znení. Vaše osobné údaje spracovávam ako správca –
-                                určujem, ako budú spracované, za akým účelom a na ako dlho.
+                                Prevádzkovateľom je <strong>Gajdoš Gabriel – Reprezent</strong>,
+                                sídlo: <strong>Sekčovská 19, 086 41 Raslavice</strong>,
+                                prevádzka: <strong>Slatinská 14, 821 07 Bratislava</strong>,
+                                IČO: <strong>14 287 315</strong>, DIČ: <strong>1020747398</strong>,
+                                IČ DPH: <strong>SK1020747398</strong>.
+                                Spracúvanie prebieha v súlade s Nariadením Európskeho parlamentu a Rady (EÚ) 2016/679
+                                (GDPR) a zákonom č. 18/2018 Z. z. o ochrane osobných údajov.
+                            </p>
+                            <p class="mt-2">
+                                Kontaktovať nás môžete na e-mailovej adrese
+                                <a href="mailto:obchod@zastavy-vlajky.sk" class="text-blue-800 hover:underline">obchod@zastavy-vlajky.sk</a>,
+                                telefonicky na <a href="tel:+421905320616" class="text-blue-800 hover:underline">0905 320 616</a>
+                                alebo prostredníctvom stránky
+                                <router-link to="/kontakt" class="text-blue-800 underline underline-offset-4 hover:text-blue-600">Kontakt</router-link>.
                             </p>
                         </section>
 
                         <section>
-                            <h2 class="mb-3 text-xl font-semibold text-slate-900">Kontaktné údaje</h2>
-                            <p>
-                                Správcu osobných údajov môžete kontaktovať z tejto webovej stránky
-                                v záložke <router-link to="/kontakt" class="text-blue-800 underline underline-offset-4 hover:text-blue-600">Kontakt</router-link>.
-                            </p>
+                            <h2 class="mb-3 text-xl font-semibold text-slate-900">2. Rozsah, účel, právny základ a doba uchovávania</h2>
+                            <div class="space-y-4">
+                                <div>
+                                    <h3 class="mb-1 font-semibold text-slate-900">Vybavenie objednávok a cenových dopytov (plnenie zmluvy)</h3>
+                                    <p>
+                                        Spracúvame údaje potrebné na uzatvorenie a plnenie zmluvy: názov organizácie/meno,
+                                        kontaktná osoba, fakturačná a doručovacia adresa, e-mail, telefón, IČO/DIČ/IČ DPH,
+                                        číslo objednávky odberateľa a prílohy (podklady k výrobe). Právnym základom je
+                                        čl. 6 ods. 1 písm. b) GDPR. Údaje uchovávame počas trvania zmluvného vzťahu
+                                        a plynutia záručných/reklamačných lehôt.
+                                    </p>
+                                </div>
+                                <div>
+                                    <h3 class="mb-1 font-semibold text-slate-900">Účtovníctvo a daňové povinnosti (zákonná povinnosť)</h3>
+                                    <p>
+                                        Fakturačné údaje a účtovné doklady uchovávame podľa zákona o účtovníctve a daňových
+                                        predpisov po dobu <strong>10 rokov</strong> od konca príslušného účtovného obdobia
+                                        (čl. 6 ods. 1 písm. c) GDPR).
+                                    </p>
+                                </div>
+                                <div>
+                                    <h3 class="mb-1 font-semibold text-slate-900">Komunikácia k objednávke a priamy marketing existujúcim zákazníkom</h3>
+                                    <p>
+                                        K vybavenej objednávke môžeme zaslať súvisiace oznámenia o stave dodania a s odberateľmi
+                                        ponuku podobného tovaru (oprávnený záujem podľa čl. 6 ods. 1 písm. f) GDPR),
+                                        najviac po dobu 3 rokov od poslednej objednávky. Proti takémuto zasielaniu môžete
+                                        kedykoľvek namietať alebo sa odhlásiť jedným kliknutím v pätičke e-mailu.
+                                    </p>
+                                </div>
+                            </div>
                         </section>
 
                         <section>
-                            <h2 class="mb-3 text-xl font-semibold text-slate-900">Prehlásenie</h2>
-                            <p class="mb-4">
-                                Prehlasujem, že ako správca vašich osobných údajov spĺňam všetky zákonné
-                                povinnosti vyžadované platnou legislatívou, najmä zákonom o ochrane osobných
-                                údajov a GDPR (platné od 25. 5. 2018):
+                            <h2 class="mb-3 text-xl font-semibold text-slate-900">3. Cookies a lokálne úložisko prehliadača</h2>
+                            <p>
+                                Tento web <strong>nepoužíva reklamné ani sledovacie cookies tretích strán</strong>.
+                                Používame výlučne nevyhnutné technické úložisko prehliadača potrebné na fungovanie e-shopu:
                             </p>
-                            <ul class="space-y-2 pl-5 list-disc">
-                                <li>Budem spracovávať vaše osobné údaje len na základe platného právneho dôvodu (oprávnený záujem, plnenie zmluvy, zákonná povinnosť alebo udelený súhlas).</li>
-                                <li>Splním informačnú povinnosť podľa článku 13 GDPR pred zahájením spracovania.</li>
-                                <li>Umožním vám uplatňovať vaše práva podľa zákona o ochrane osobných údajov a GDPR.</li>
+                            <ul class="mt-2 space-y-1.5 pl-5 list-disc">
+                                <li><strong>Obsah košíka a rozpracovaná objednávka</strong> (`localStorage`) – aby sa vybrané položky nestratili pri obnovení stránky.</li>
+                                <li><strong>Technická prihlasovacia cookie</strong> (`auth_token`, `HttpOnly`) – iba pre prihlásených používateľov účtu.</li>
+                                <li><strong>Video o nás v pätičke</strong> (Vimeo) – prehrávač sa vôbec nenačíta pri návšteve stránky; aktivuje sa až po kliknutí na tlačidlo „Prehrať video“ v režime so zníženým sledovaním (`dnt=1`).</li>
                             </ul>
                         </section>
 
                         <section>
-                            <h2 class="mb-3 text-xl font-semibold text-slate-900">Rozsah osobných údajov a účely spracovania</h2>
-                            <div class="space-y-4">
-                                <div>
-                                    <h3 class="mb-1 font-semibold text-slate-900">Poskytovanie služieb a plnenie zmluvy</h3>
-                                    <p>
-                                        Vaše osobné údaje v rozsahu e-mail, meno, adresa a telefón nevyhnutne
-                                        potrebujem k plneniu zmluvy – zaslanie tovaru, vystavenie faktúry,
-                                        informovanie o stave objednávky.
-                                    </p>
-                                </div>
-                                <div>
-                                    <h3 class="mb-1 font-semibold text-slate-900">Vedenie účtovníctva</h3>
-                                    <p>
-                                        Fakturačné údaje potrebujem zo zákonnej povinnosti pre vystavovanie
-                                        a evidenciu daňových dokladov.
-                                    </p>
-                                </div>
-                                <div>
-                                    <h3 class="mb-1 font-semibold text-slate-900">Marketing – zasielanie informačných mailov</h3>
-                                    <p>
-                                        Ak ste mojím zákazníkom, vaše osobné údaje (e-mail a meno) môžem využívať
-                                        na priamy marketing po dobu 5 rokov od poslednej objednávky na základe
-                                        oprávneného záujmu. Ak zákazníkom nie ste, informačné maily zasielam len
-                                        na základe vášho súhlasu (5 rokov od jeho udelenia). V oboch prípadoch
-                                        môžete súhlas odvolať kliknutím na odhlasovací odkaz v každom e-maile.
-                                    </p>
-                                </div>
-                                <div>
-                                    <h3 class="mb-1 font-semibold text-slate-900">Cookies</h3>
-                                    <p>
-                                        Pri prechádzaní webu zaznamenávam IP adresu, dobu návštevy a zdrojovú
-                                        stránku. Cookies pre meranie návštevnosti považujem za oprávnený záujem
-                                        správcu. Cookies pre cielenie reklamy spracúvam len na základe vášho
-                                        súhlasu. Web je možné prechádzať aj v režime bez zberu osobných údajov;
-                                        cookies môžete vo svojom prehliadači zakázať.
-                                    </p>
-                                </div>
-                            </div>
-                        </section>
-
-                        <section>
-                            <h2 class="mb-3 text-xl font-semibold text-slate-900">Zabezpečenie a ochrana osobných údajov</h2>
+                            <h2 class="mb-3 text-xl font-semibold text-slate-900">4. Príjemcovia osobných údajov</h2>
                             <p>
-                                V maximálnej možnej miere chránim osobné údaje pomocou moderných technológií
-                                zodpovedajúcich stupňu technického rozvoja. Prijal som a udržiavam všetky
-                                dostupné technické a organizačné opatrenia, ktoré zamedzujú zneužitiu,
-                                poškodeniu alebo zničeniu vašich osobných údajov.
+                                Osobné údaje poskytujeme iba v nevyhnutnom rozsahu zmluvným partnerom na území EÚ:
                             </p>
+                            <ul class="mt-2 space-y-1.5 pl-5 list-disc">
+                                <li><strong>Prepravné spoločnosti</strong> (Slovenská pošta, kuriérska služba) – doručenie zásielky.</li>
+                                <li><strong>Externé účtovníctvo</strong> – spracovanie daňových a účtovných dokladov.</li>
+                                <li><strong>Webhosting a technická prevádzka</strong> (Websupport s.r.o. a technické služby na doručovanie e-mailov).</li>
+                            </ul>
+                            <p class="mt-2">Osobné údaje nepredávame tretím stranám a nezamýšľame ich prenos do tretích krajín mimo EHP.</p>
                         </section>
 
                         <section>
-                            <h2 class="mb-3 text-xl font-semibold text-slate-900">Poskytovanie osobných údajov tretím osobám</h2>
-                            <p>
-                                K vašim osobným údajom môžu mať prístup moji zamestnanci alebo spolupracovníci.
-                                Pre zabezpečenie konkrétnych spracovateľských operácií využívam služby
-                                spracovateľov (napr. Websupport s.r.o.). Na každého spracovateľa kladiem
-                                minimálne rovnaké nároky na zabezpečenie ako na seba. Akékoľvek spracovanie
-                                osobných údajov bude vykonávané na území EÚ.
-                            </p>
-                        </section>
-
-                        <section>
-                            <h2 class="mb-3 text-xl font-semibold text-slate-900">Vaše práva</h2>
-                            <div class="space-y-3">
-                                <p><strong class="text-slate-900">Právo na informácie</strong> – napĺňa sa touto stránkou.</p>
-                                <p><strong class="text-slate-900">Právo na prístup</strong> – môžete ma kedykoľvek vyzvať a do 10 dní vám doložím, aké vaše osobné údaje spracovávam a prečo.</p>
-                                <p><strong class="text-slate-900">Právo na opravu</strong> – ak sa niečo zmení alebo sú vaše údaje neaktuálne, máte právo na ich doplnenie a zmenu.</p>
-                                <p><strong class="text-slate-900">Právo na obmedzenie spracovania</strong> – môžete obmedziť rozsah alebo účely spracovania (napr. odhlásením sa z newslettera).</p>
-                                <p><strong class="text-slate-900">Právo na prenositeľnosť</strong> – na požiadanie vám dodám vaše údaje v strojovo čitateľnej podobe do 20 dní.</p>
-                                <p><strong class="text-slate-900">Právo na výmaz</strong> – ak si to budete priať, vymažem všetky vaše osobné údaje zo systému do 10 dní, s výnimkou údajov viazaných zákonnou povinnosťou (napr. daňové doklady).</p>
-                                <p><strong class="text-slate-900">Sťažnosť na Úrad</strong> – ak máte pocit, že s vašimi údajmi nezachádzam v súlade so zákonom, môžete sa obrátiť na Úrad pre ochranu osobných údajov SR.</p>
-                            </div>
-                        </section>
-
-                        <section>
-                            <h2 class="mb-3 text-xl font-semibold text-slate-900">Mlčanlivosť</h2>
-                            <p>
-                                Moji zamestnanci a spolupracovníci sú povinní zachovávať mlčanlivosť o osobných
-                                údajoch a bezpečnostných opatreniach aj po skončení zmluvných záväzkov. Bez vášho
-                                súhlasu nebudú vaše osobné údaje vydané žiadnej tretej strane.
-                            </p>
+                            <h2 class="mb-3 text-xl font-semibold text-slate-900">5. Vaše práva ako dotknutej osoby</h2>
+                            <ul class="space-y-2 pl-5 list-disc">
+                                <li><strong class="text-slate-900">Právo na prístup</strong> k osobným údajom, ktoré o vás spracúvame.</li>
+                                <li><strong class="text-slate-900">Právo na opravu</strong> nepresných alebo neúplných údajov.</li>
+                                <li><strong class="text-slate-900">Právo na výmaz</strong> (s výnimkou údajov, ktoré musíme uchovávať zo zákona, napr. účtovné doklady).</li>
+                                <li><strong class="text-slate-900">Právo na obmedzenie spracúvania</strong> a <strong class="text-slate-900">právo namietať</strong> voči spracúvaniu na základe oprávneného záujmu.</li>
+                                <li><strong class="text-slate-900">Právo na prenositeľnosť</strong> údajov v štruktúrovanom, strojovo čitateľnom formáte.</li>
+                                <li><strong class="text-slate-900">Právo podať sťažnosť</strong> dozornému orgánu: Úrad na ochranu osobných údajov SR, Hraničná 12, 820 07 Bratislava 27 (<a href="https://dataprotection.gov.sk" target="_blank" rel="noopener noreferrer" class="text-blue-800 hover:underline">dataprotection.gov.sk</a>).</li>
+                            </ul>
                             <p class="mt-4 text-sm text-slate-500">
-                                Tieto zásady spracovania osobných údajov platia od 25. 5. 2018.
+                                Tieto zásady sú účinné od 1. 1. 2027.
                             </p>
                         </section>
-
                     </div>
                 </div>
             </section>
-
         </template>
     </BaseLayout>
 </template>

@@ -1,3 +1,11 @@
+Options -Indexes
+
 RewriteEngine On
+
+# Blokovať priamy prístup k interným priečinkom a citlivým súborom repozitára
+RewriteRule ^(\.git|api|docs|\.claude|\.github|\.githooks)(/|$) - [F,L]
+RewriteRule \.(env|sql|gz|log|yml|yaml|lock|md)$ - [F,L]
+RewriteRule ^(composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml)$ - [F,L]
+
 RewriteRule ^$ ui/dist/ [L]
 RewriteRule (.*) ui/dist/$1 [L]

@@ -244,6 +244,8 @@ class EmailOrderInbox
 
             $draft->update(['status' => EmailOrderDraft::CREATED, 'sales_quote_id' => $quote->id, 'auto_created' => $auto]);
 
+            \App\Services\StaffAlerts::quoteRequested($quote);
+
             Recorder::info('quote', 'email_quote_created', 'Dopyt z e-mailu '.$quote->number, status: $auto ? 'requested' : 'manual',
                 recipient: $draft->from_email, context: ['draft' => $draft->id, 'quote' => $quote->id, 'message' => $message->id]);
 

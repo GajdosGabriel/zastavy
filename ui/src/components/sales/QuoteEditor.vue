@@ -2,13 +2,14 @@
 import {ref,computed,watch,onMounted,onBeforeUnmount} from 'vue';import {useRoute,useRouter} from 'vue-router';import {storeToRefs} from 'pinia';import axios from '../../axiosInstance';
 import BaseLayout from '../layout/BaseLayout.vue';import buttonLink from '../layout/page/ButtonLink.vue';
 import CustomerFormFields from '../forms/CustomerFormFields.vue';import CustomOrderItem from '../forms/CustomOrderItem.vue';import MessageTemplatePicker from './MessageTemplatePicker.vue';
-import useCustomers from '../../store/StoreCustomers';import useErrors from '../../store/StoreErrors';
+import useCustomers from '../../store/StoreCustomers';import useErrors from '../../store/StoreErrors';import {useUsers} from '../../store/StoreUsers';
 import {salesError,shareUrl,downloadSales,quoteLabels,quoteTones,quoteMessageLabels,money,quoteLine,quoteTotals,netFromGross,VAT_RATES,SHIPPING_VAT} from '../../models/sales';
 const route=useRoute(),router=useRouter();
 const quote=ref(null),error=ref(''),busy=ref(false),saved=ref(''),share=ref(''),methods=ref([]),notify=ref(true);
 
 // Fakturačné údaje sú v store zákazníka ako v košíku — CustomerFormFields (IČO, rady k údajom) sa tak dá použiť bez zmeny.
 const customersStore=useCustomers();const {getCustomer}=storeToRefs(customersStore);
+const {getUser}=storeToRefs(useUsers());
 const errorsStore=useErrors();const {getFieldErrors}=storeToRefs(errorsStore);
 const CUSTOMER_FIELDS=['company','name','email','phone','street','postcode','city','ico','dic','ic_dic'];
 const emptyCustomer=()=>Object.fromEntries(CUSTOMER_FIELDS.map(k=>[k,'']));
@@ -74,8 +75,9 @@ function addAlternative(item){const last=item.alternatives.at(-1)??item;item.alt
 
 // Prepojenie so zákazníkom z adresára (IČO dopĺňa CustomerFormFields).
 const customerSearch=ref(''),customerResults=ref([]);let customerTimer;
-function searchCustomers(){clearTimeout(customerTimer);if(!customerSearch.value.trim()){customerResults.value=[];return;}
- customerTimer=setTimeout(async()=>{try{customerResults.value=(await axios.get('/customers',{params:{bySearchInput:customerSearch.value,per_page:8}})).data.data??[];}catch(e){error.value=salesError(e);}},300);}
+const canSearchCustomers=computed(()=>Boolean(getUser.value?.roles?.some(role=>['super-admin','admin'].includes(role))));
+function searchCustomers(){clearTimeout(customerTimer);if(!canSearchCustomers.value||!customerSearch.value.trim()){customerResults.value=[];return;}
+ customerTimer=setTimeout(async()=>{try{customerResults.value=(await axios.get('/customers',{params:{bySearchInput:customerSearch.value,per_page:8}})).data.data??[];}catch{customerResults.value=[];}},300);}
 function pickCustomer(c){header.value.customer_id=c.id;customersStore.setCustomer({...emptyCustomer(),...Object.fromEntries(CUSTOMER_FIELDS.map(k=>[k,c[k]??'']))});isPrivatePerson.value=!c.company&&!c.ico;customerSearch.value='';customerResults.value=[];}
 
 // Položky
@@ -111,7 +113,8 @@ const cardHead='border-b border-gray-100 bg-gray-50 px-6 py-4';
                     <span v-if="quote.sent_at" class="text-gray-600">· odoslaná {{ date(quote.sent_at) }}{{ quote.sent_to ? ' na ' + quote.sent_to : '' }}</span>
                     <span v-if="quote.viewed_at" class="text-green-700">· zákazník ju zobrazil {{ date(quote.viewed_at) }}</span>
                     <span v-else-if="quote.status === 'offered'" class="text-gray-500">· zatiaľ nezobrazená</span>
-                    <router-link v-if="quote.order_uuid" :to="'/objednavka/' + quote.order_uuid" class="font-semibold text-blue-700 underline">Objednávka {{ quote.order_serial_number }}</router-link>
+                    <router-link v-if="quote.order_id" :to="`/objednavky/${quote.order_id}/show`" class="font-semibold text-blue-700 underline">Objednávka {{ quote.order_serial_number }}</router-link>
+                    <router-link v-else-if="quote.order_uuid" :to="'/objednavka/' + quote.order_uuid" class="font-semibold text-blue-700 underline">Objednávka {{ quote.order_serial_number }}</router-link>
                 </div>
 
                 <div class="mb-4 space-y-3">

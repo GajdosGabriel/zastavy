@@ -26,6 +26,9 @@ export const DEFAULT_IMAGE = '/og-default.jpg';
 const INDEXABLE_ROUTES = new Set([
     'public.index',
     'public.products.show',
+    'sales.request',
+    'public.shippingPayment',
+    'public.advisor',
     'public.obchodne.podmienky',
     'public.ochranaOsobnychUdajov',
     'public.contactUs',
@@ -179,7 +182,7 @@ export const organizationJsonLd = () => ({
     email: 'obchod@zastavy-vlajky.sk',
     telephone: '+421905320616',
     vatID: 'SK1020747398',
-    taxID: '14287315',
+    taxID: '1020747398',
     address: {
         '@type': 'PostalAddress',
         streetAddress: 'Sekčovská 19',

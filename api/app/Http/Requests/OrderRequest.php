@@ -26,6 +26,8 @@ class OrderRequest extends FormRequest
     {
         return [
             'note' => ['nullable', 'string', 'max:1000'],
+            'customer_order_number' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'internal_note' => $this->user()?->isStaff() ? ['sometimes', 'nullable', 'string', 'max:5000'] : ['prohibited'],
             'shipping_method_id' => ['sometimes', 'required', 'integer', \Illuminate\Validation\Rule::exists('shipping_methods', 'id')->where('active', true)->whereNull('deleted_at')],
             'payment_method_id' => ['sometimes', 'nullable', 'integer', \Illuminate\Validation\Rule::exists('payment_methods', 'id')->where('active', true)->whereNull('deleted_at')],
             'status' => ['sometimes', \Illuminate\Validation\Rule::enum(\App\Enums\OrderStatus::class)],

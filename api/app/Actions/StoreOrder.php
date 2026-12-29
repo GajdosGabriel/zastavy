@@ -37,28 +37,31 @@ class StoreOrder
         $items = $this->resolveItems();
         $cartTotal = round($items->sum(fn ($item) => $item['price'] * $item['quantity']), 2);
 
+        $orderEmail = $contact['email'] ?? $user?->email ?? $customer->email;
         [$shippingMethodId, $shippingPrice, $paymentMethodId, $paymentFee, $couponId, $discountAmount] =
-            $this->resolveCheckoutFields($cartTotal);
+            $this->resolveCheckoutFields($cartTotal, $orderEmail);
 
         $delivery = $this->resolveDelivery($customer);
+        $serialNumber = app(\App\Services\OrderNumberService::class)->next(now()->format('Y-m'));
 
         $order = $customer->orders()->create($delivery + [
-            'user_id'            => $user?->id,
-            'name'               => $contact['name'] ?? $user?->username ?? $customer->name,
-            'email'              => $contact['email'] ?? $user?->email ?? $customer->email,
-            'phone'              => $contact['phone'] ?? $user?->phone ?? $customer->phone,
-            'shipping_method_id' => $shippingMethodId,
-            'shipping_price'     => $shippingPrice,
-            'payment_method_id'  => $paymentMethodId,
-            'payment_fee'        => $paymentFee,
-            'coupon_id'          => $couponId,
-            'discount_amount'    => $discountAmount,
-            'price_adjustment' => $this->isStaffRequest() ? $this->request->input('price_adjustment') : null,
-            'note'               => $this->request->input('note') ?: null,
+            'user_id'               => $user?->id,
+            'serial_number'         => $serialNumber,
+            'customer_order_number' => trim((string) $this->request->input('customer_order_number', '')) ?: null,
+            'name'                  => $contact['name'] ?? $user?->username ?? $customer->name,
+            'email'                 => $orderEmail,
+            'phone'                 => $contact['phone'] ?? $user?->phone ?? $customer->phone,
+            'shipping_method_id'    => $shippingMethodId,
+            'shipping_price'        => $shippingPrice,
+            'payment_method_id'     => $paymentMethodId,
+            'payment_fee'           => $paymentFee,
+            'coupon_id'             => $couponId,
+            'discount_amount'       => $discountAmount,
+            'price_adjustment'      => $this->isStaffRequest() ? $this->request->input('price_adjustment') : null,
+            'note'                  => $this->request->input('note') ?: null,
             // Uplatnenie kupónu a žiadosť o nový sa vylučujú
-            'wants_coupon'       => $couponId ? false : (bool) $this->request->input('wants_coupon', false),
+            'wants_coupon'          => $couponId ? false : (bool) $this->request->input('wants_coupon', false),
         ]);
-        $order->update(['serial_number' => app(\App\Services\OrderNumberService::class)->next($order->created_at->format('Y-m'))]);
         $this->storeOrderProducts($order, $items);
         $this->storeAttachments($order, $user);
         $this->attachEmailOrder($order);
@@ -209,7 +212,7 @@ class StoreOrder
             ?->hasAnyRole(['super-admin', 'admin', 'manager', 'sales', 'warehouse']);
     }
 
-    protected function resolveCheckoutFields(float $cartTotal): array
+    protected function resolveCheckoutFields(float $cartTotal, ?string $customerEmail = null): array
     {
         $shippingMethodId = $this->request->input('shipping_method_id');
         $paymentMethodId  = $this->request->input('payment_method_id');
@@ -239,7 +242,19 @@ class StoreOrder
                 ->lockForUpdate()
                 ->first();
 
-            if (! $coupon || ! $coupon->isValid($cartTotal)) {
+            if (! $coupon) {
+                throw ValidationException::withMessages([
+                    'coupon_code' => ['Kupón nie je platný alebo nespĺňa podmienky.'],
+                ]);
+            }
+
+            if (filled($coupon->email) && mb_strtolower(trim($coupon->email)) !== mb_strtolower(trim((string) $customerEmail))) {
+                throw ValidationException::withMessages([
+                    'coupon_code' => ['Tento zľavový kupón je viazaný na inú e-mailovú adresu.'],
+                ]);
+            }
+
+            if (! $coupon->isValid($cartTotal, $customerEmail)) {
                 throw ValidationException::withMessages([
                     'coupon_code' => ['Kupón nie je platný alebo nespĺňa podmienky.'],
                 ]);

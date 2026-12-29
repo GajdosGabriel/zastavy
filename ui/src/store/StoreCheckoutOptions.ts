@@ -109,7 +109,7 @@ export const useCheckoutOptions = defineStore('checkoutOptions', {
 
         setCouponMode(mode: CouponMode): void {
             this.couponMode = mode;
-            if (mode === 'get') {
+            if (mode === 'get' || mode === null) {
                 this.couponCode = '';
                 this.couponData = null;
                 this.couponError = null;
@@ -122,8 +122,8 @@ export const useCheckoutOptions = defineStore('checkoutOptions', {
             this.couponError = null;
         },
 
-        async validateCoupon(cartTotal: number): Promise<void> {
-            if (!this.couponCode.trim()) return;
+        async validateCoupon(cartTotal: number, email?: string | null): Promise<boolean> {
+            if (!this.couponCode.trim()) return false;
             this.couponLoading = true;
             this.couponError = null;
             this.couponData = null;
@@ -131,10 +131,13 @@ export const useCheckoutOptions = defineStore('checkoutOptions', {
                 const { data } = await axiosInstance.post('/coupons/validate', {
                     code: this.couponCode,
                     cart_total: cartTotal,
+                    ...(email ? { email } : {}),
                 });
                 this.couponData = data.data;
+                return true;
             } catch (e: any) {
                 this.couponError = e?.response?.data?.message ?? 'Kupón je neplatný.';
+                return false;
             } finally {
                 this.couponLoading = false;
             }

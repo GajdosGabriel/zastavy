@@ -63,6 +63,7 @@ class AccountMailingTest extends TestCase
             && $request['ref']['id'] === $order->uuid
             && $request['dedupe_key'] === 'order:'.$order->uuid
             && $request['thread_id'] === OrderThread::id($order)
+            && $request['variables']['cislo_objednavky'] === $order->serial_number
             && $request['variables']['firma'] === 'Test buyer');
     }
 

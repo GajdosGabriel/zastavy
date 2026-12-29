@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -15,17 +14,13 @@ class RolePermissionSeeder extends Seeder
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         $permissions = [
-            'orders.view',
-            'orders.manage',
-            'products.view',
-            'products.manage',
-            'stocks.view',
-            'stocks.manage',
-            'customers.view',
-            'customers.manage',
-            'categories.view',
-            'categories.manage',
-            'settings.manage',
+            'orders.viewAny', 'orders.view', 'orders.create', 'orders.update', 'orders.delete', 'orders.storno',
+            'orderProducts.manage', 'shippings.manage',
+            'products.viewAny', 'products.view', 'products.create', 'products.update', 'products.delete',
+            'customers.viewAny', 'customers.view', 'customers.create', 'customers.update', 'customers.delete',
+            'users.viewAny', 'users.view', 'users.update',
+            'stocks.viewAny', 'stocks.view', 'stocks.create', 'stocks.update', 'stocks.delete',
+            'categories.manage', 'announcements.manage', 'settings.manage',
         ];
 
         foreach ($permissions as $permission) {
@@ -41,46 +36,20 @@ class RolePermissionSeeder extends Seeder
 
         $superAdmin->givePermissionTo(Permission::all());
         $admin->givePermissionTo([
-            'orders.view',
-            'orders.manage',
-            'products.view',
-            'products.manage',
-            'stocks.view',
-            'stocks.manage',
-            'customers.view',
-            'customers.manage',
-            'categories.view',
-            'categories.manage',
+            'orders.viewAny', 'orders.view', 'orders.create', 'orders.update', 'orders.storno',
+            'orderProducts.manage', 'shippings.manage',
         ]);
         $manager->givePermissionTo([
-            'orders.view',
-            'orders.manage',
-            'products.view',
-            'products.manage',
-            'stocks.view',
-            'customers.view',
-            'categories.view',
+            'orders.viewAny', 'orders.view', 'orders.create', 'orders.update', 'orders.storno',
+            'orderProducts.manage', 'shippings.manage',
         ]);
         $sales->givePermissionTo([
-            'orders.view',
-            'orders.manage',
-            'products.view',
-            'customers.view',
-            'customers.manage',
+            'orders.viewAny', 'orders.view', 'orders.create', 'orders.update', 'orders.storno',
+            'orderProducts.manage',
         ]);
         $warehouse->givePermissionTo([
-            'orders.view',
-            'stocks.view',
-            'stocks.manage',
-            'products.view',
+            'orders.viewAny', 'orders.view', 'shippings.manage',
         ]);
-
-        User::query()
-            ->orderBy('id')
-            ->get()
-            ->each(function (User $user, int $index) use ($superAdmin, $admin) {
-                $user->syncRoles([$index === 0 ? $superAdmin : $admin]);
-            });
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }

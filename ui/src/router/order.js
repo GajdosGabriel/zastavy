@@ -21,6 +21,7 @@ const order = [
         meta: {
             title: 'Prijaté e-maily',
             requiresAuth: true,
+            superAdminOnly: true,
         }
     },
     {

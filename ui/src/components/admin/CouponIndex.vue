@@ -64,7 +64,7 @@ const dropdownItems = (coupon) => [
                         Nastavenia automatického kupóna
                     </h2>
                     <p class="mb-4 text-xs text-blue-600">
-                        Kupón sa vygeneruje a pošle zákazníkovi emailom keď označíte objednávku ako <strong>Archivovanú</strong>
+                        Kupón sa vygeneruje a pošle zákazníkovi emailom keď je objednávka <strong>úplne expedovaná</strong>
                         a zákazník mal zaškrtnuté „Získaj kupón".
                     </p>
                     <form @submit.prevent="saveSettings">
@@ -72,7 +72,7 @@ const dropdownItems = (coupon) => [
                             <div>
                                 <label for="cs-delay" class="mb-1 block text-xs font-bold text-slate-700">Oneskorenie aktivácie (dni)</label>
                                 <FormInput id="cs-delay" aria-describedby="cs-delay-hint" v-model.number="settings.delay_days" type="number" min="0" max="90" required />
-                                <p id="cs-delay-hint" class="mt-1 text-xs text-slate-600">Dní po archivácii</p>
+                                <p id="cs-delay-hint" class="mt-1 text-xs text-slate-600">Dní po expedícii</p>
                             </div>
                             <div>
                                 <label for="cs-valid" class="mb-1 block text-xs font-bold text-slate-700">Platnosť kupóna (dni)</label>
@@ -106,7 +106,7 @@ const dropdownItems = (coupon) => [
                             <span v-if="settingsSaved" class="text-sm font-semibold text-green-600">✓ Uložené</span>
                             <span class="text-xs text-slate-600">
                                 Príklad: obj. 80 € → min. {{ Math.ceil(Math.max(settings.min_order_floor, 80 * settings.min_order_multiplier) / 10) * 10 }} €,
-                                platný {{ settings.delay_days }}–{{ settings.delay_days + settings.valid_days }} dní od archivácie
+                                platný {{ settings.delay_days }}–{{ settings.delay_days + settings.valid_days }} dní od expedície
                             </span>
                         </div>
                     </form>

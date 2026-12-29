@@ -98,6 +98,28 @@ const routes = [
         }
     },
     {
+        path: '/doprava-a-platba',
+        name: 'public.shippingPayment',
+        components: {
+            default: () => import('../components/pages/DopravaPlatba.vue'),
+        },
+        meta: {
+            title: 'Doprava a platba',
+            description: 'Prehľad cien dopravy, dopravy zdarma a možností platby vrátane faktúry so splatnosťou 14 dní pre obce a školy.',
+        }
+    },
+    {
+        path: '/poradca',
+        name: 'public.advisor',
+        components: {
+            default: () => import('../components/pages/PoradcaVyberom.vue'),
+        },
+        meta: {
+            title: 'Poradca výberom – vlajka vs. zástava',
+            description: 'Aký je rozdiel medzi vlajkou a zástavou a aký rozmer zvoliť podľa výšky stožiara.',
+        }
+    },
+    {
         path: '/kontakt',
         name: 'public.contactUs',
         components: {

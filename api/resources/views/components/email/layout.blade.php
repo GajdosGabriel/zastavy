@@ -74,7 +74,7 @@
     </div>
 
     <div class="footer">
-        Gajdoš Gabriel – Reprezent · Slatinská 14, 921 07 Bratislava · zastavy-vlajky.sk
+        Gajdoš Gabriel – Reprezent · Slatinská 14, 821 07 Bratislava · zastavy-vlajky.sk
     </div>
 </div>
 </body>

@@ -20,7 +20,7 @@ const playVideo = ref(false);
       <div class="m-4 w-auto md:w-[356px] md:shrink-0">
         <h3 class="font-semibold text-lg">Video o nás</h3>
         <!-- Prehrávač sa načíta až po kliknutí, inak Vimeo spomaľuje každú stránku. -->
-        <iframe v-if="playVideo" src="https://player.vimeo.com/video/62613770?autoplay=1" width="100%" height="200"
+        <iframe v-if="playVideo" src="https://player.vimeo.com/video/62613770?autoplay=1&amp;dnt=1" width="100%" height="200"
           class="block rounded-sm" frameborder="0" allow="autoplay; fullscreen" allowfullscreen title="Video o firme"></iframe>
         <button v-else type="button" @click="playVideo = true"
           class="group relative flex h-[200px] w-full items-center justify-center overflow-hidden rounded-sm bg-gray-900 text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
@@ -38,15 +38,20 @@ const playVideo = ref(false);
         <h3 class="font-semibold text-lg border-b-2 border-gray-500 mb-2">
           Prevádzka a kontakt
         </h3>
-        <address>
+        <address class="not-italic text-sm leading-6">
           <ul>
-            <li>Gajdoš Gabriel - Reprezent</li>
-            <li>Slatinská 14</li>
-            <li>921 07 Bratislava</li>
-            <li>Telefón : 0905 320 616</li>
+            <li class="font-semibold text-gray-100">Gajdoš Gabriel – Reprezent</li>
+            <li>Prevádzka: Slatinská 14, 821 07 Bratislava</li>
+            <li>Sídlo: Sekčovská 19, 086 41 Raslavice</li>
+            <li>IČO: 14 287 315 · DIČ: 1020747398</li>
+            <li>IČ DPH: SK1020747398</li>
             <li>
-              Email :
-              <a class="mail inline-block py-1.5" href="mailto:obchod@zastavy-vlajky.sk">obchod@zastavy-vlajky.sk</a>
+              Telefón:
+              <a class="inline-block py-0.5 hover:underline" href="tel:+421905320616">0905 320 616</a>
+            </li>
+            <li>
+              E-mail:
+              <a class="mail inline-block py-0.5 hover:underline" href="mailto:obchod@zastavy-vlajky.sk">obchod@zastavy-vlajky.sk</a>
             </li>
           </ul>
         </address>
@@ -73,8 +78,8 @@ const playVideo = ref(false);
       <div class="clearfix"></div>
     </div>
 
-    <div class="text-center border-2 border-gray-500 p-2 text-gray-500">
-      <p>&copy; {{ new Date().getFullYear() }} Všetky práva vyhradené | Design by Gabriel Gajdoš</p>
+    <div class="text-center border-t border-gray-700 p-3 text-sm text-gray-300">
+      <p>&copy; {{ new Date().getFullYear() }} Gajdoš Gabriel – Reprezent · Všetky práva vyhradené</p>
     </div>
   </div>
 </template>

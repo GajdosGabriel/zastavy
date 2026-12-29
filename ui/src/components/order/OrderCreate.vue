@@ -28,7 +28,7 @@ const ordersStore = useOrders();
 const { storeOrder } = ordersStore;
 const productsStore = useProducts();
 const { getProducts } = storeToRefs(productsStore);
-const { fetchProducts } = productsStore;
+const { fetchCatalogVariants } = productsStore;
 const { getUser } = storeToRefs(useUser());
 const errorsStore = useErrors();
 const { getFieldErrors } = storeToRefs(errorsStore);
@@ -279,7 +279,7 @@ const confirmSave = async (sendNotification = notifyCustomer.value) => {
 };
 
 onMounted(async () => {
-    fetchProducts();
+    fetchCatalogVariants();
     orderProducts.value = [];
 
     const user = getUser.value;
@@ -649,6 +649,10 @@ onMounted(async () => {
                                         <div v-if="paymentFee > 0 && orderProducts.length" class="flex justify-between text-gray-600">
                                             <span>Poplatok za platbu</span>
                                             <span class="font-medium text-gray-800">{{ formatPrice(paymentFee) }} €</span>
+                                        </div>
+                                        <div v-if="adjustment" class="flex justify-between text-gray-600">
+                                            <span>{{ priceAdjustment?.label || 'Úprava ceny' }}</span>
+                                            <span class="font-medium" :class="adjustment < 0 ? 'text-green-700' : 'text-gray-800'">{{ formatPrice(adjustment) }} €</span>
                                         </div>
                                         <div class="border-t border-gray-200 pt-2 flex justify-between">
                                             <span class="font-semibold text-gray-900">Celkom</span>

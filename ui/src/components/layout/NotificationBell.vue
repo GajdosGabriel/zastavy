@@ -26,9 +26,9 @@ const historyFailed = ref(false);
 const keepDays = ref(30);
 const alertsUnread = computed(() => Number(counts.value?.alerts_unread || 0));
 
-// Rovnaká podmienka ako DashboardMiddleware — ostatným by endpoint vrátil 403.
+// Operátorský zvonček zobrazujeme len obsluhe, nie portálovým zákazníkom.
 const enabled = computed(() => Boolean(getUser.value?.isAuth)
-      && (getUser.value.customer_id != null || getUser.value.roles?.some((role: string) => STAFF_ROLES.includes(role))));
+      && Boolean(getUser.value.roles?.some((role: string) => STAFF_ROLES.includes(role))));
 
 const orders = (query: Record<string, any>) => ({ name: PAGE_ORDER.ROUTE, query });
 

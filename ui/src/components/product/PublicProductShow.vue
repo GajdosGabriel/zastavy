@@ -42,7 +42,15 @@ const selectedVariant = ref(null);
 const quantity = ref(1);
 
 const productLoaded = computed(() => String(getProduct.value.id) === String(route.params.productId));
-const selectedImage = computed(() => getImages.value?.[currentImage.value]?.path ?? getProduct.value.thumb);
+const PLACEHOLDER_THUMB = "/web/images/product-placeholder.svg";
+const loadError = ref(false);
+const notFound = ref(false);
+const onImgError = (event) => {
+    if (event.target && event.target.src !== window.location.origin + PLACEHOLDER_THUMB) {
+        event.target.src = PLACEHOLDER_THUMB;
+    }
+};
+const selectedImage = computed(() => getImages.value?.[currentImage.value]?.path || getProduct.value.thumb || PLACEHOLDER_THUMB);
 
 const minOrder = computed(() => Number(selectedVariant.value?.min_order ?? 1));
 const activePrice = computed(() => Number(selectedVariant.value?.active_price ?? 0));
@@ -62,11 +70,13 @@ const safeDescription = computed(() => {
 
 const belowMinimum = computed(() => Number(quantity.value) < minOrder.value);
 
+const unitText = (qty) => getProduct.value.unit_value || formatUnitName(qty);
+
 // Jasná správa namiesto všeobecnej hlášky prehliadača.
 const onQuantityInvalid = (event) => {
     const input = event.target;
     if (input.validity.rangeUnderflow || input.validity.valueMissing) {
-        input.setCustomValidity(`Minimálny odber je ${minOrder.value} ${formatUnitName(minOrder.value)}.`);
+        input.setCustomValidity(`Minimálny odber je ${minOrder.value} ${unitText(minOrder.value)}.`);
     } else if (input.validity.rangeOverflow) {
         input.setCustomValidity('Zadajte menšie množstvo alebo nás kontaktujte pri väčšej objednávke.');
     } else if (input.validity.stepMismatch || input.validity.badInput) {
@@ -81,7 +91,22 @@ const loadProduct = async (productId) => {
     currentImage.value = 0;
     messages.value = [];
     selectedVariant.value = null;
-    await fetchProduct(productId);
+    loadError.value = false;
+    notFound.value = false;
+    try {
+        await fetchProduct(productId);
+        if (String(getProduct.value?.id) !== String(productId)) {
+            notFound.value = true;
+            applySeo({ title: "Produkt sa nenašiel", noindex: true });
+        }
+    } catch (error) {
+        if (error?.response?.status === 404) {
+            notFound.value = true;
+            applySeo({ title: "Produkt sa nenašiel", noindex: true });
+        } else {
+            loadError.value = true;
+        }
+    }
 };
 
 const submitCart = () => {
@@ -108,7 +133,7 @@ watch(
         if (!name) return;
 
         const product = getProduct.value;
-        const path = route.fullPath.split("?")[0];
+        const path = `/product/${product.id}/show/${product.slug}`;
         const variantNames = (product.variants ?? [])
             .filter((variant) => variant.published && variant.name)
             .map((variant) => variant.name);
@@ -182,7 +207,7 @@ onUnmounted(() => {
                     <div class="order-1 lg:col-span-7 lg:col-start-1 lg:row-start-1">
                         <div class="overflow-hidden rounded-md border border-gray-200 bg-white shadow-xs">
                             <div class="relative flex min-h-56 items-center justify-center bg-gray-50 p-4 md:min-h-96 md:p-8">
-                                <img :src="selectedImage" :alt="getProduct.name" width="520" height="520"
+                                <img :src="selectedImage" @error="onImgError" :alt="getProduct.value?.name || getProduct.name" width="520" height="520"
                                     class="max-h-64 w-full object-contain md:max-h-[520px]" />
                                 <DiscountBadge :percent="discount" large />
                             </div>
@@ -264,7 +289,11 @@ onUnmounted(() => {
 
                                 <!-- Výber prevedenia -->
                                 <div v-if="(getProduct.variants ?? []).length" class="mb-4 border-b border-gray-200 pb-4">
-                                    <VariantPicker :variants="getProduct.variants" v-model="selectedVariant" />
+                                    <VariantPicker :variants="getProduct.variants" :made-to-order="madeToOrder" v-model="selectedVariant" />
+                                    <p class="mt-2 text-xs text-gray-500">
+                                        Neviete, či zvoliť vlajku alebo zástavu a aký rozmer?
+                                        <router-link :to="{ name: 'public.advisor' }" class="font-medium text-blue-700 hover:underline">Pozrite si poradcu výberom</router-link>.
+                                    </p>
                                 </div>
 
                                 <div v-if="selectedVariant" class="space-y-2 border-b border-gray-200 pb-4">
@@ -278,6 +307,10 @@ onUnmounted(() => {
                                                 {{ formatPrice(activePrice) }} €
                                             </span>
                                         </div>
+                                    </div>
+                                    <div v-if="hasDiscount && selectedVariant.lowest_price_30d" class="text-right text-xs text-gray-600">
+                                        Najnižšia cena za posledných 30 dní pred zľavou:
+                                        <strong>{{ formatPrice(selectedVariant.lowest_price_30d) }} €</strong>
                                     </div>
                                     <div class="flex justify-between text-sm text-gray-500">
                                         <span>Cena bez DPH ({{ getProduct.vat }}%)</span>
@@ -310,26 +343,36 @@ onUnmounted(() => {
 
                                 <p v-if="selectedVariant" id="order_hint" class="mt-2 text-sm" :class="belowMinimum ? 'font-semibold text-red-600' : 'text-gray-500'" role="status">
                                     <template v-if="belowMinimum">
-                                        Minimálny odber tohto prevedenia je {{ minOrder }} {{ formatUnitName(minOrder) }}.
+                                        Minimálny odber tohto prevedenia je {{ minOrder }} {{ unitText(minOrder) }}.
                                     </template>
                                     <template v-else-if="minOrder > 1">
-                                        Minimálny odber: {{ minOrder }} {{ formatUnitName(minOrder) }}.
+                                        Minimálny odber: {{ minOrder }} {{ unitText(minOrder) }}.
                                     </template>
                                 </p>
 
                                 <div v-if="selectedVariant" class="mt-4 rounded-sm bg-blue-50 p-3 text-sm text-blue-900">
-                                    <div class="flex justify-between">
-                                        <span>Min. odber</span>
-                                        <strong>{{ minOrder }} {{ getProduct.unit_value }}</strong>
-                                    </div>
-                                    <div class="mt-1 flex justify-between">
+                                    <template v-if="minOrder > 1">
+                                        <div class="flex justify-between">
+                                            <span>Min. odber</span>
+                                            <strong>{{ minOrder }} {{ getProduct.unit_value || 'ks' }}</strong>
+                                        </div>
+                                        <div class="mt-1 flex justify-between text-blue-700">
+                                            <span>Minimálna objednávka</span>
+                                            <span>{{ minOrderTotal }} €</span>
+                                        </div>
+                                    </template>
+                                    <div class="flex justify-between" :class="minOrder > 1 ? 'mt-1' : ''">
                                         <span>Spolu za výber</span>
                                         <strong>{{ orderTotal }} € s DPH</strong>
                                     </div>
-                                    <div class="mt-1 flex justify-between text-blue-700">
-                                        <span>Minimálna objednávka</span>
-                                        <span>{{ minOrderTotal }} €</span>
-                                    </div>
+                                </div>
+
+                                <div v-if="madeToOrder" class="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+                                    <p class="font-semibold">Tovar vyrábame na zákazku</p>
+                                    <p class="mt-1 text-xs">Potrebujete naceniť vlastný erb, logo alebo väčší počet kusov?</p>
+                                    <router-link :to="{ name: 'sales.request' }" class="mt-2 inline-block text-sm font-semibold text-blue-800 underline hover:text-blue-950">
+                                        Požiadať o cenovú ponuku →
+                                    </router-link>
                                 </div>
 
                                 <router-link :to="{ name: 'public.cart.index' }">
@@ -352,8 +395,8 @@ onUnmounted(() => {
                                     <div class="text-gray-500">Špecializácia na vlajky a symboly.</div>
                                 </div>
                                 <div>
-                                    <div class="font-semibold text-gray-900">Faktúra k objednávke</div>
-                                    <div class="text-gray-500">Pre firmy, obce aj organizácie.</div>
+                                    <div class="font-semibold text-gray-900">Obciam a školám na faktúru</div>
+                                    <div class="text-gray-500">Automaticky so splatnosťou 14 dní.</div>
                                 </div>
                                 <div>
                                     <div class="font-semibold text-gray-900">Rýchly nákup</div>
@@ -372,6 +415,20 @@ onUnmounted(() => {
 
                         </div>
                     </aside>
+                </section>
+
+                <section v-else-if="notFound" class="rounded-md border border-slate-200 bg-white px-6 py-16 text-center shadow-xs">
+                    <p class="text-sm font-semibold uppercase tracking-wide text-blue-800">Chyba 404</p>
+                    <h1 class="mt-2 text-2xl font-semibold text-gray-900">Produkt sa nenašiel</h1>
+                    <p class="mt-2 text-sm text-gray-600">Tento produkt už nie je v ponuke alebo adresa nie je správna.</p>
+                    <router-link :to="{ name: 'public.index' }" class="mt-5 inline-flex items-center rounded-md bg-blue-800 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-900">
+                        Späť do katalógu
+                    </router-link>
+                </section>
+
+                <section v-else-if="loadError" role="alert" class="rounded-md border border-red-200 bg-red-50 px-6 py-16 text-center text-red-800">
+                    <p class="mb-4">Produkt sa nepodarilo načítať. Skontrolujte pripojenie a skúste to znova.</p>
+                    <button type="button" @click="loadProduct(route.params.productId)" class="rounded-md bg-blue-800 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-900">Skúsiť znova</button>
                 </section>
 
                 <section v-else class="grid gap-6 lg:grid-cols-12">

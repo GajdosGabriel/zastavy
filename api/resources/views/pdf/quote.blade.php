@@ -32,7 +32,7 @@
 </head>
 <body>
 <div class="footer">
-    {{ $company['name'] }} · IČO {{ $company['ico'] }} · DIČ {{ $company['dic'] }} · {{ $company['phone'] }} · {{ $company['email'] }} · {{ $company['web'] }}
+    {{ $company['name'] }} · IČO {{ $company['ico'] }} · DIČ {{ $company['dic'] }}@if(! empty($company['ic_dph'])) · IČ DPH {{ $company['ic_dph'] }}@endif · {{ $company['phone'] }} · {{ $company['email'] }} · {{ $company['web'] }}
 </div>
 
 <table class="head">
@@ -41,7 +41,7 @@
             <div style="font-size:14px; font-weight:bold; color:#1e3a5f;">{{ $company['name'] }}</div>
             <div>Sídlo: {{ $company['address'] }}</div>
             @if($company['office'])<div>Prevádzka: {{ $company['office'] }}</div>@endif
-            <div>IČO: {{ $company['ico'] }} &nbsp; DIČ: {{ $company['dic'] }}</div>
+            <div>IČO: {{ $company['ico'] }} &nbsp; DIČ: {{ $company['dic'] }}@if(! empty($company['ic_dph'])) &nbsp; IČ DPH: {{ $company['ic_dph'] }}@endif</div>
             @if($company['register'])<div class="small muted">{{ $company['register'] }}</div>@endif
             <div>Tel.: {{ $company['phone'] }} &nbsp; {{ $company['email'] }}</div>
         </td>

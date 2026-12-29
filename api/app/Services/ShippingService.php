@@ -33,6 +33,7 @@ class ShippingService
                 abort_unless($order->orderProducts->contains('id', $selection['order_product_id']), 422, 'Položka nepatrí k objednávke.');
             }
             $variants = ProductVariant::withTrashed()
+                ->with('product')
                 ->whereIn('id', $order->orderProducts->pluck('product_variant_id')->filter())
                 ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $order->update(['isOpened' => 1]);
@@ -75,7 +76,7 @@ class ShippingService
                     'order_id' => $order->id,
                     'order_product_id' => $item->id,
                     'quantity' => $quantity,
-                    'inventory_delta' => $item->is_custom ? 0 : null,
+                    'inventory_delta' => ($item->is_custom || $variant?->product?->made_to_order) ? 0 : null,
                 ]));
             }
 

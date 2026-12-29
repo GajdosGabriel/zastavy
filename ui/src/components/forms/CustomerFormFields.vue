@@ -205,6 +205,14 @@ const pickNameResult = async (ico: string) => {
     await fillByIco(ico);
 };
 
+const onEnterCustomerIco = async () => {
+    const ico = stripDigits(getCustomer.value?.ico);
+    if (ico.length < 6) return;
+    icoSearchMessage.value = "";
+    nameResults.value = [];
+    await fillByIco(ico);
+};
+
 const onClickIco = async () => {
     icoSearchMessage.value = "";
     nameResults.value = [];
@@ -347,7 +355,7 @@ const onClickIco = async () => {
         </div>
         <div v-if="!hideCompany">
             <label :for="fid('ico')" class="mb-1.5 block text-sm font-semibold text-gray-700">IČO</label>
-            <FormInput v-model="getCustomer.ico" :id="fid('ico')" autocomplete="off" maxlength="10" :field-key="errorKey('ico')" :invalid="!!icoValidationError()" :error="icoValidationError()" inputmode="numeric" placeholder="IČO" @keyup.enter="onClickIco" />
+            <FormInput v-model="getCustomer.ico" :id="fid('ico')" autocomplete="off" maxlength="10" :field-key="errorKey('ico')" :invalid="!!icoValidationError()" :error="icoValidationError()" inputmode="numeric" placeholder="IČO" @keyup.enter.prevent="onEnterCustomerIco" />
             <FieldHint :hint="hintFor('ico')" @apply="applyHint('ico')" />
         </div>
         <div v-if="!hideCompany">

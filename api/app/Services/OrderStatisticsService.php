@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 class OrderStatisticsService
 {
-    private const DASHBOARD_ROLES = ['super-admin'];
+    private const DASHBOARD_ROLES = ['super-admin', 'warehouse', 'manager'];
 
     public function queryFor(User $user, OrderFilter $orderFilters): Builder
     {

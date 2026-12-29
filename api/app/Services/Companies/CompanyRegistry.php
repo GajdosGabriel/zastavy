@@ -58,14 +58,23 @@ class CompanyRegistry
             return [];
         }
 
-        return Cache::remember(
-            'company_registry_search:'.md5(mb_strtolower($query).'|'.$limit),
-            now()->addDay(),
-            fn () => $this->fetchSearch($query, $limit),
-        );
+        $key = 'company_registry_search:'.md5(mb_strtolower($query).'|'.$limit);
+        $cached = Cache::get($key);
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        $result = $this->fetchSearch($query, $limit);
+        if ($result !== null) {
+            Cache::put($key, $result, $result ? now()->addDay() : now()->addMinutes(10));
+
+            return $result;
+        }
+
+        return [];
     }
 
-    private function fetchSearch(string $query, int $limit): array
+    private function fetchSearch(string $query, int $limit): ?array
     {
         try {
             $response = Http::acceptJson()->timeout(8)->get('https://api.orsf.sk/v1/search', [
@@ -75,11 +84,11 @@ class CompanyRegistry
         } catch (\Throwable $e) {
             Log::warning('Register firiem neodpovedal.', ['query' => $query, 'error' => $e->getMessage()]);
 
-            return [];
+            return null;
         }
 
         if (! $response->successful()) {
-            return [];
+            return null;
         }
 
         return collect($response->json('hits') ?? [])

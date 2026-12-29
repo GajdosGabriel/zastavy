@@ -3,9 +3,21 @@ import { Page } from "../constants";
 
 const publicMainNavigation: Page[] = [
     {
-        NAME: "Obchodné podmienky",
-        ROUTE: "public.obchodne.podmienky",
-        URL: "/obchodne-podmienky",
+        NAME: "Cenová ponuka",
+        ROUTE: "sales.request",
+        URL: "/dopyt",
+        ICON: "",
+    },
+    {
+        NAME: "Doprava a platba",
+        ROUTE: "public.shippingPayment",
+        URL: "/doprava-a-platba",
+        ICON: "",
+    },
+    {
+        NAME: "Poradca",
+        ROUTE: "public.advisor",
+        URL: "/poradca",
         ICON: "",
     },
     {

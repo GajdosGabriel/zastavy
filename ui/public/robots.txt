@@ -5,6 +5,10 @@ Allow: /
 Disallow: /kosik
 Disallow: /objednavka/
 Disallow: /objednavka-odoslana
+Disallow: /ponuka/
+Disallow: /grafika/
+Disallow: /predaj
+Disallow: /vyroba/
 Disallow: /login
 Disallow: /register
 Disallow: /forgot-password

@@ -128,6 +128,24 @@ export const PAGE_KONTAKT: Page = {
 
 export const NAV_ITEMS: Page[] = [
     {
+        NAME: 'Cenová ponuka',
+        ROUTE: 'sales.request',
+        URL: '',
+        ICON: '',
+    },
+    {
+        NAME: 'Doprava a platba',
+        ROUTE: 'public.shippingPayment',
+        URL: '',
+        ICON: '',
+    },
+    {
+        NAME: 'Poradca výberom',
+        ROUTE: 'public.advisor',
+        URL: '',
+        ICON: '',
+    },
+    {
         NAME: 'Obchodné podmienky',
         ROUTE: 'public.obchodne.podmienky',
         URL: '',
